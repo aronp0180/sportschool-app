@@ -1,5 +1,5 @@
 const $ = q => document.querySelector(q);
-let tab = 'trainen', opslagFout = false, melding;
+let tab = 'trainen', opslagFout = false, melding, dienst = null, nieuweVersie = false, vernieuwt = false;
 
 function toast(tekst) {
   $('#toast').textContent = tekst;
@@ -17,12 +17,41 @@ let vorigScherm = '';
 function teken() {
   const nu = [tab, scherm.open, scherm.kiezen, scherm.vertel, !!scherm.voorstel, G.bezig?.nu, G.bezig?.afronden, !!klaar, instellen, !!botsing].join(), hoogte = $('#main').scrollTop;
   $('#main').innerHTML = schermen[tab]();
+  $('#nieuw').innerHTML = nieuwBalk();
   $('#nav').innerHTML = [['trainen', 'Trainen', 'M3 12h18M7 7v10M17 7v10M4 9.5v5M20 9.5v5'], ['schemas', "Schema's", 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01'], ['dashboard', 'Dashboard', 'M4 19V11M10 19V5M16 19v-6M21 19H3']]
     .map(([k, t, vorm]) => `<button data-tab="${k}" ${k === tab ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${vorm}"/></svg>${t}</button>`).join('');
   $('#main').scrollTop = nu === vorigScherm ? hoogte : 0;
   vorigScherm = nu;
   tekenGrafiek();
 }
+
+// Haalt de nieuwste versie op en start de app opnieuw. Je gegevens en een lopende training blijven staan.
+async function vernieuw() {
+  if (vernieuwt) return;
+  vernieuwt = true;
+  toast('Bezig met vernieuwen...');
+  try {
+    if (!nieuweVersie) {
+      if (!dienst) throw 0;
+      await dienst.update();
+      const sw = dienst.installing || dienst.waiting;
+      if (!sw) { toast('Je hebt al de nieuwste versie'); vernieuwt = false; onlineNu(); return; }
+      await new Promise((ok, fout) => {
+        const kijk = () => sw.state === 'activated' ? ok() : sw.state === 'redundant' && fout();
+        sw.addEventListener('statechange', kijk);
+        setTimeout(fout, 30000);
+        kijk();
+      });
+    }
+    await wachtrij;
+    location.reload();
+  } catch {
+    vernieuwt = false;
+    toast('Vernieuwen lukt niet. Controleer je internet');
+  }
+}
+// Balk onderaan zodra er een nieuwe versie is, maar niet tijdens een training.
+const nieuwBalk = () => nieuweVersie && !G.bezig ? '<button class="nieuw" id="vernieuw">Nieuwe versie klaar. Tik om te vernieuwen</button>' : '';
 
 document.addEventListener('click', e => {
   const b = e.target.closest('button');
@@ -32,7 +61,8 @@ document.addEventListener('click', e => {
   if (b.dataset.doe !== 'oWis') zekerWis = false;
   if (b.dataset.doe !== 'oTerug') zekerTerug = false;
   if (b.dataset.doe !== 'oHoud') zekerHoud = false;
-  if (b.dataset.tab) {
+  if (b.id === 'vernieuw' || b.id === 'ververs') vernieuw();
+  else if (b.dataset.tab) {
     klaar = null;
     if (b.dataset.tab === tab) { DOE.terug(); scherm.kiezen = false; }
     tab = b.dataset.tab;
@@ -62,9 +92,13 @@ document.addEventListener('change', e => {
   try { await navigator.storage?.persist?.(); } catch {}
   if ('serviceWorker' in navigator) {
     const bestond = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.addEventListener('controllerchange', () => bestond && toast('Nieuwe versie klaar. Sluit de app en open hem opnieuw'));
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!bestond) return;
+      nieuweVersie = true;
+      $('#nieuw').innerHTML = nieuwBalk();
+    });
     try {
-      const sw = await navigator.serviceWorker.register('sw.js');
+      const sw = dienst = await navigator.serviceWorker.register('sw.js');
       document.addEventListener('visibilitychange', () => document.hidden || sw.update().catch(() => {}));
     } catch {}
   }

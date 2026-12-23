@@ -81,3 +81,4 @@ select.veld{appearance:none;-webkit-appearance:none;font-weight:500;padding-righ
 .links{padding:0;text-align:left}.waarde{font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
 table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;font-weight:400;padding:8px 0;border-bottom:1px solid var(--line)}th{color:var(--mut)}td:last-child,th:last-child{text-align:right}
 .lijn{border-bottom:1px solid var(--line)}.lijn .keuze{min-height:68px;padding:10px 0}.lijn .alt{margin:4px 0 16px}.oef{padding-bottom:12px}.heel{white-space:nowrap}
+#nieuw{flex:none}.nieuw{width:100%;min-height:52px;border-radius:0;border-top:1px solid var(--line);background:var(--soft);font-weight:500}

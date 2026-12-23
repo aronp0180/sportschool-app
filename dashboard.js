@@ -90,7 +90,8 @@ function dashboardScherm() {
     ${grafiekBlok()}${recordBlok()}${geschiedenisBlok()}
     <div class="pad">${dringend ? '' : onlineBlok()}
       <label class="mut">Je naam, voor de begroeting<input class="veld" id="ikben" value="${esc(G.naam || '')}" maxlength="20" autocomplete="given-name"></label>
-      ${wisBlok()}</div>`;
+      ${wisBlok()}
+      <h2>App</h2><button class="alt" id="ververs">App vernieuwen</button></div>`;
 }
 
 function tekenGrafiek() {
