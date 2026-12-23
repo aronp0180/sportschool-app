@@ -13,8 +13,11 @@ function check(goed, titel, uitleg) {
 }
 
 const schermen = {
-  trainen: () => `<div class="top">${G.naam ? `<p class="mut">Welkom ${esc(G.naam)}</p>` : ''}<h1>Je app staat klaar</h1></div>
+  trainen: trainScherm,
+  schemas: schemaScherm,
+  dashboard: () => `<div class="top"><h1>Dashboard</h1></div>
     <div class="pad">
+      <p class="mut">Hier zie je in stap 5 je vooruitgang.</p>
       <label class="mut">Je naam, voor de begroeting<input class="veld" id="ikben" value="${esc(G.naam || '')}" maxlength="20" autocomplete="given-name"></label>
       <div>
         ${check(icoon(), 'Op je beginscherm', icoon() ? 'Je hebt de app via het icoon geopend.' : 'Tik in Safari op Deel en kies Zet op beginscherm.')}
@@ -26,14 +29,12 @@ const schermen = {
       <button class="go" id="bewaar">Proefbestand bewaren</button>
       <button class="alt" id="controleer">Proefbestand controleren</button>
       <input type="file" id="bestand" hidden>
-    </div>`,
-  schemas: schemaScherm,
-  dashboard: () => `<div class="top"><h1>Dashboard</h1></div><p class="pad">Hier zie je in stap 5 je vooruitgang.</p>`
+    </div>`
 };
 
 let vorigScherm = '';
 function teken() {
-  const nu = [tab, scherm.open, scherm.kiezen, scherm.vertel, !!scherm.voorstel].join(), hoogte = $('#main').scrollTop;
+  const nu = [tab, scherm.open, scherm.kiezen, scherm.vertel, !!scherm.voorstel, G.bezig?.nu, G.bezig?.afronden, !!klaar].join(), hoogte = $('#main').scrollTop;
   $('#main').innerHTML = schermen[tab]();
   $('#nav').innerHTML = [['trainen', 'Trainen', 'M3 12h18M7 7v10M17 7v10M4 9.5v5M20 9.5v5'], ['schemas', "Schema's", 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01'], ['dashboard', 'Dashboard', 'M4 19V11M10 19V5M16 19v-6M21 19H3']]
     .map(([k, t, vorm]) => `<button data-tab="${k}" ${k === tab ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${vorm}"/></svg>${t}</button>`).join('');
@@ -77,7 +78,9 @@ async function controleer(bestand) {
 document.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
+  if (b.dataset.doe !== 'tMin') zekerSet = null;
   if (b.dataset.tab) {
+    klaar = null;
     if (b.dataset.tab === tab) { DOE.terug(); scherm.kiezen = false; }
     tab = b.dataset.tab;
     teken();
@@ -91,6 +94,7 @@ document.addEventListener('click', e => {
   else if (b.id === 'controleer') $('#bestand').click();
 });
 document.addEventListener('input', schemaInvoer);
+document.addEventListener('input', trainInvoer);
 document.addEventListener('change', e => {
   if (e.target.id === 'ikben') { G.naam = e.target.value.trim(); bewaarGegevens(); teken(); }
   if (e.target.id === 'bestand' && e.target.files[0]) { controleer(e.target.files[0]); e.target.value = ''; }
@@ -113,7 +117,7 @@ document.addEventListener('change', e => {
       document.addEventListener('visibilitychange', () => document.hidden || sw.update().catch(() => {}));
       await navigator.serviceWorker.ready;
       offline = true;
-      if (tab === 'trainen') teken();
+      if (tab === 'dashboard') teken();
     } catch {}
   }
 })();
