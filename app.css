@@ -1,7 +1,7 @@
 @font-face{font-family:Geist;font-weight:400;src:url(geist-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Geist;font-weight:500;src:url(geist-latin-500-normal.woff2) format("woff2")}
 @font-face{font-family:Geist;font-weight:600;src:url(geist-latin-600-normal.woff2) format("woff2")}
-:root{color-scheme:dark;--bg:#0a0a0b;--ink:#f7f7f5;--mut:#92929a;--soft:#151517;--line:#232327;--mark:#ff5b3d;--on:#0a0a0b}
+:root{color-scheme:dark;--bg:#0a0a0b;--ink:#f7f7f5;--mut:#92929a;--soft:#151517;--line:#232327;--mark:#f7f7f5;--on:#0a0a0b}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Geist,system-ui,sans-serif;overflow:hidden;-webkit-text-size-adjust:100%}
@@ -9,7 +9,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Geist,system-
 main{flex:1;overflow-y:auto}
 h1,h2{font-weight:500;letter-spacing:-.035em;line-height:1.08;margin:0}
 h1{font-size:34px}h2{font-size:23px}p{margin:0}
-button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;min-height:44px;border-radius:12px;touch-action:manipulation}
+button,input,textarea{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer;min-height:44px;border-radius:12px;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--mark);outline-offset:2px}
 .top{padding:calc(26px + env(safe-area-inset-top)) 24px 8px}
 .pad{padding:16px 24px;display:grid;gap:12px}
@@ -22,7 +23,23 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;min-he
 .go:active{background:#cfcfcb}
 .alt{min-height:52px;font-weight:500;color:var(--mut);box-shadow:inset 0 0 0 1px var(--line);border-radius:26px}
 nav{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);flex:none;padding-bottom:env(safe-area-inset-bottom)}
-nav button{min-height:58px;color:var(--mut);font-size:14px;font-weight:500}
+nav button{min-height:58px;color:var(--mut);font-size:13px;font-weight:500;line-height:1.2}
+nav svg{display:block;width:24px;height:24px;margin:0 auto 3px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 nav button[aria-current]{color:var(--ink)}
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom));background:var(--ink);color:var(--on);font-weight:600;padding:12px 20px;border-radius:14px;width:max-content;max-width:90vw;pointer-events:none}
+#toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(14px + env(safe-area-inset-top));background:var(--ink);color:var(--on);font-weight:600;padding:12px 20px;border-radius:14px;width:max-content;max-width:90vw;pointer-events:none}
 #toast:empty{display:none}
+.rij{display:flex;align-items:center;justify-content:space-between;gap:12px}.rij>div{flex:1}
+.top .rij{margin-bottom:4px}
+.link{color:var(--mut);font-weight:500;padding:0 0 0 20px}
+.item{padding:14px 0;border-bottom:1px solid var(--line)}.item h2{margin-bottom:4px}
+.klein{width:auto;flex:none}
+.regel{padding-top:6px}.regel b{font-weight:500;white-space:nowrap}
+.veld{display:block;width:100%;min-height:52px;border:0;border-radius:16px;background:var(--soft);padding:0 16px;font-size:17px;color:var(--ink)}
+textarea.veld{padding:14px 16px;line-height:1.5;resize:none}
+.veld.naam{min-height:44px;padding:0 12px;font-weight:500}
+.drie{display:grid;grid-template-columns:1fr 1fr 72px;gap:8px;margin-top:10px;text-align:center}
+.drie small{display:block;font-size:13px;color:var(--mut);margin-top:3px}
+.teller{display:flex;align-items:center;justify-content:center;gap:2px}.teller b{width:28px;text-align:center;font-weight:500;font-variant-numeric:tabular-nums}
+.teller button{width:44px;background:var(--soft);border-radius:50%;font-size:20px;padding:0}.teller button:disabled{opacity:.3}
+.veld.kg{min-height:44px;padding:0 4px;text-align:center}
+.keuze{width:100%;text-align:left;border-radius:0;min-height:56px}.onder{margin-top:16px}

@@ -26,14 +26,18 @@ const schermen = {
       <button class="alt" id="controleer">Proefbestand controleren</button>
       <input type="file" id="bestand" hidden>
     </div>`,
-  schemas: () => `<div class="top"><h1>Mijn schema's</h1></div><p class="pad">Hier maak je in stap 2 je trainingen.</p>`,
+  schemas: schemaScherm,
   dashboard: () => `<div class="top"><h1>Dashboard</h1></div><p class="pad">Hier zie je in stap 5 je vooruitgang.</p>`
 };
 
+let vorigScherm = '';
 function teken() {
+  const nu = [tab, scherm.open, scherm.kiezen, scherm.vertel, !!scherm.voorstel].join(), hoogte = $('#main').scrollTop;
   $('#main').innerHTML = schermen[tab]();
-  $('#nav').innerHTML = [['trainen', 'Trainen'], ['schemas', "Schema's"], ['dashboard', 'Dashboard']]
-    .map(([k, t]) => `<button data-tab="${k}" ${k === tab ? 'aria-current="page"' : ''}>${t}</button>`).join('');
+  $('#nav').innerHTML = [['trainen', 'Trainen', 'M3 12h18M7 7v10M17 7v10M4 9.5v5M20 9.5v5'], ['schemas', "Schema's", 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01'], ['dashboard', 'Dashboard', 'M4 19V11M10 19V5M16 19v-6M21 19H3']]
+    .map(([k, t, vorm]) => `<button data-tab="${k}" ${k === tab ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${vorm}"/></svg>${t}</button>`).join('');
+  $('#main').scrollTop = nu === vorigScherm ? hoogte : 0;
+  vorigScherm = nu;
 }
 
 async function bewaar() {
@@ -72,29 +76,42 @@ async function controleer(bestand) {
 document.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
-  if (b.dataset.tab) { tab = b.dataset.tab; teken(); }
+  if (b.dataset.tab) {
+    if (b.dataset.tab === tab) { DOE.terug(); scherm.kiezen = false; }
+    tab = b.dataset.tab;
+    teken();
+  }
+  else if (b.dataset.doe) {
+    if (DOE[b.dataset.doe](b) === false) return;
+    bewaarGegevens();
+    teken();
+  }
   else if (b.id === 'bewaar') bewaar();
   else if (b.id === 'controleer') $('#bestand').click();
 });
+document.addEventListener('input', schemaInvoer);
 document.addEventListener('change', e => {
   if (e.target.id === 'bestand' && e.target.files[0]) { controleer(e.target.files[0]); e.target.value = ''; }
 });
 
 (async () => {
-  teken();
   try {
+    G = await opslag.lees('gegevens') || G;
     geopend = (await opslag.lees('geopend') || 0) + 1;
     await opslag.schrijf('geopend', geopend);
   } catch { opslagFout = true; }
+  teken();
   // Vraag de telefoon om de gegevens niet zelf op te ruimen.
   try { await navigator.storage?.persist?.(); } catch {}
-  teken();
   if ('serviceWorker' in navigator) {
+    const bestond = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => bestond && toast('Nieuwe versie klaar. Sluit de app en open hem opnieuw'));
     try {
-      await navigator.serviceWorker.register('sw.js');
+      const sw = await navigator.serviceWorker.register('sw.js');
+      document.addEventListener('visibilitychange', () => document.hidden || sw.update().catch(() => {}));
       await navigator.serviceWorker.ready;
       offline = true;
-      teken();
+      if (tab === 'trainen') teken();
     } catch {}
   }
 })();
