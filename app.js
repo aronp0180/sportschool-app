@@ -13,8 +13,9 @@ function check(goed, titel, uitleg) {
 }
 
 const schermen = {
-  trainen: () => `<div class="top"><h1>Je app staat klaar</h1></div>
+  trainen: () => `<div class="top">${G.naam ? `<p class="mut">Welkom ${esc(G.naam)}</p>` : ''}<h1>Je app staat klaar</h1></div>
     <div class="pad">
+      <label class="mut">Je naam, voor de begroeting<input class="veld" id="ikben" value="${esc(G.naam || '')}" maxlength="20" autocomplete="given-name"></label>
       <div>
         ${check(icoon(), 'Op je beginscherm', icoon() ? 'Je hebt de app via het icoon geopend.' : 'Tik in Safari op Deel en kies Zet op beginscherm.')}
         ${check(offline, 'Werkt zonder bereik', offline ? 'Zet je iPhone in vliegtuigstand en open de app opnieuw.' : 'Nog niet klaar. Open de app nog een keer met internet.')}
@@ -91,6 +92,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', schemaInvoer);
 document.addEventListener('change', e => {
+  if (e.target.id === 'ikben') { G.naam = e.target.value.trim(); bewaarGegevens(); teken(); }
   if (e.target.id === 'bestand' && e.target.files[0]) { controleer(e.target.files[0]); e.target.value = ''; }
 });
 
