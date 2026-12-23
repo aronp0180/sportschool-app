@@ -1,5 +1,5 @@
 // Scherm "Dashboard": trainingen per week, grafiek, records, geschiedenis en instellingen.
-let gekozen = null, toonTabel = false, toonAantal = 10, openTraining = null, zekerVerwijder = null;
+let gekozen = null, opHerhalingen = false, toonTabel = false, toonAantal = 10, openTraining = null, zekerVerwijder = null;
 
 const kort = datum => dagVan(datum).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', ...(datum.slice(0, 4) === String(new Date().getFullYear()) ? {} : { year: 'numeric' }) });
 const beterDan = (a, b) => !b || a.kg > b.kg || (a.kg === b.kg && a.reps > b.reps);
@@ -33,12 +33,28 @@ function gedaneOefeningen() {
   return [...ids];
 }
 
-// Doe je een oefening zonder extra gewicht, dan toont de grafiek je herhalingen.
-function grafiekData() {
-  const punten = verloop(gekozen), opReps = punten.every(p => p.kg === 0);
-  return { opReps, punten: punten.map(p => ({ ...p, w: opReps ? p.reps : p.kg })) };
+// Alle herhalingen van een oefening per dag, met de sets erbij. Bij twee keer op een dag telt de beste.
+const totaal = sets => sets.reduce((a, s) => a + s.reps, 0);
+function herhalingen(id) {
+  const dagen = new Map();
+  for (const t of opDatum()) for (const o of t.oefeningen) {
+    if (o.oefening === id && totaal(o.sets) > totaal(dagen.get(t.datum) || [])) dagen.set(t.datum, o.sets);
+  }
+  return [...dagen].map(([datum, sets]) => ({ datum, sets, w: totaal(sets) }));
 }
-const metEenheid = (w, opReps) => opReps ? `${w} keer` : `${G.oefeningen[gekozen].eigen ? '+' : ''}${getal(w)} kg`;
+// Zonder extra gewicht valt er geen gewicht te tonen. Dan zie je altijd je herhalingen.
+function grafiekData() {
+  const zwaarste = verloop(gekozen), zonderGewicht = zwaarste.every(p => p.kg === 0), opReps = opHerhalingen || zonderGewicht;
+  return { opReps, zonderGewicht, punten: opReps ? herhalingen(gekozen) : zwaarste.map(p => ({ ...p, w: p.kg })) };
+}
+const metEenheid = (w, opReps) => opReps ? `${w}` : `${G.oefeningen[gekozen].eigen ? '+' : ''}${getal(w)} kg`;
+// Bijvoorbeeld "80 kg: 8, 8, 8, 7". Bij verschillende gewichten staat elke set apart.
+function perSet(sets) {
+  const { kg } = sets[0];
+  if (!sets.every(s => s.kg === kg)) return sets.map(s => setTekst(s, gekozen)).join(', ');
+  return (G.oefeningen[gekozen].eigen && !kg ? '' : `${G.oefeningen[gekozen].eigen ? '+' : ''}${getal(kg)} kg: `) + sets.map(s => s.reps).join(', ');
+}
+const puntTekst = (p, opReps) => opReps ? perSet(p.sets) : vorigeTekst(p, gekozen);
 
 function weekBlok() {
   const nu = new Date(), dag = (nu.getDay() + 6) % 7;
@@ -56,14 +72,15 @@ function grafiekBlok() {
   const ids = gedaneOefeningen();
   if (!ids.length) return '<p class="pad mut">Na je eerste training zie je hier je vooruitgang.</p>';
   if (!ids.includes(gekozen)) gekozen = ids[0];
-  const { punten, opReps } = grafiekData(), eerste = punten[0], laatste = punten.at(-1), verschil = Math.round((laatste.w - eerste.w) * 100) / 100;
+  const { punten, opReps, zonderGewicht } = grafiekData(), eerste = punten[0], laatste = punten.at(-1), verschil = Math.round((laatste.w - eerste.w) * 100) / 100;
   const namen = [...ids].sort((a, b) => G.oefeningen[a].naam.localeCompare(G.oefeningen[b].naam, 'nl'));
   return `<div class="pad"><h2>Vooruitgang</h2>
     <select class="veld" id="oefening" aria-label="Kies een oefening">${namen.map(id => `<option value="${esc(id)}" ${id === gekozen ? 'selected' : ''}>${esc(G.oefeningen[id].naam)}</option>`).join('')}</select>
-    <div><p class="groot">${metEenheid(laatste.w, opReps)}</p><p class="mut">${opReps ? 'Meeste herhalingen' : 'Zwaarste set'} op ${kort(laatste.datum)}${punten.length > 1 ? `, ${verschil ? `${verschil > 0 ? '+' : '−'}${getal(Math.abs(verschil))} ${opReps ? 'keer' : 'kg'}` : 'gelijk'} sinds ${kort(eerste.datum)}` : ''}</p></div>
+    ${zonderGewicht ? '' : `<div class="keus" role="group" aria-label="Wat wil je zien"><button data-doe="dGewicht" aria-pressed="${!opReps}">Gewicht</button><button data-doe="dReps" aria-pressed="${opReps}">Herhalingen</button></div>`}
+    <div><p class="groot">${metEenheid(laatste.w, opReps)}</p><p class="mut">${opReps ? 'Herhalingen samen' : 'Zwaarste set'} op ${kort(laatste.datum)}${punten.length > 1 ? `, ${verschil ? `${verschil > 0 ? '+' : '−'}${getal(Math.abs(verschil))}${opReps ? '' : ' kg'}` : 'gelijk'} sinds ${kort(eerste.datum)}` : ''}</p>${opReps ? `<p class="mut"><b>${perSet(laatste.sets)}</b> per set</p>` : ''}</div>
     ${punten.length > 1 ? `<div class="grafiek"><svg id="grafiek" role="img" aria-label="Verloop van ${esc(G.oefeningen[gekozen].naam)}, van ${metEenheid(eerste.w, opReps)} naar ${metEenheid(laatste.w, opReps)}"></svg><div id="tip" hidden></div></div>
       <button class="link links" data-doe="dTabel" aria-expanded="${toonTabel}">${toonTabel ? 'Verberg tabel' : 'Toon als tabel'}</button>
-      ${toonTabel ? `<table><tr><th>Datum</th><th>Beste set</th></tr>${[...punten].reverse().map(p => `<tr><td>${kort(p.datum)}</td><td>${vorigeTekst(p, gekozen)}</td></tr>`).join('')}</table>` : ''}`
+      ${toonTabel ? `<table><tr><th>Datum</th><th>${opReps ? 'Per set' : 'Beste set'}</th></tr>${[...punten].reverse().map(p => `<tr><td>${kort(p.datum)}</td><td>${puntTekst(p, opReps)}</td></tr>`).join('')}</table>` : ''}`
     : '<p class="mut">De grafiek verschijnt na je tweede keer.</p>'}</div>`;
 }
 
@@ -110,13 +127,15 @@ function tekenGrafiek() {
     const x = e.clientX - v.getBoundingClientRect().left, p = P.reduce((m, q) => Math.abs(X(q) - x) < Math.abs(X(m) - x) ? q : m), tip = $('#tip');
     $('#stip').innerHTML = stip(p);
     tip.hidden = false;
-    tip.textContent = `${kort(p.datum)}: ${vorigeTekst(p, gekozen)}`;
+    tip.textContent = `${kort(p.datum)}: ${puntTekst(p, opReps)}`;
     tip.style.left = Math.max(0, Math.min(w - tip.offsetWidth, X(p) - tip.offsetWidth / 2)) + 'px';
   };
   v.onpointerleave = () => { $('#tip').hidden = true; $('#stip').innerHTML = stip(P.at(-1)); };
 }
 
 Object.assign(DOE, {
+  dGewicht() { opHerhalingen = false; },
+  dReps() { opHerhalingen = true; },
   dTabel() { toonTabel = !toonTabel; },
   dMeer() { toonAantal += 20; },
   dOpen(b) { openTraining = openTraining === b.dataset.w ? null : b.dataset.w; },
