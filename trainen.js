@@ -52,7 +52,7 @@ function startScherm() {
     return n < 1 ? 'Vandaag gedaan' : n < 2 ? 'Gisteren gedaan' : n + ' dagen geleden';
   };
   const lijst = G.schemas.filter(s => s.items.length), naam = G.naam ? ' ' + esc(G.naam) : '';
-  return `<div class="top"><p class="mut">${klaar ? 'Goed gedaan' + naam : naam ? 'Welkom' + naam : ''}</p><h1>${klaar ? 'Opgeslagen' : 'Wat train je vandaag?'}</h1>${klaar ? `<p class="mut onder8">${esc(klaar.naam)}: ${sets(klaar.sets)}.</p>` : ''}</div>${onlineMelding()}
+  return `<div class="top"><p class="mut">${klaar ? 'Goed gedaan' + naam : naam ? 'Welkom' + naam : ''}</p><h1>${klaar ? 'Opgeslagen' : 'Wat train je vandaag?'}</h1>${klaar ? `<p class="mut onder8">${esc(klaar.naam)}: ${sets(klaar.sets)}.${klaar.records.length ? ` Nieuw record: ${esc(klaar.records.join(', '))}.` : ''}</p>` : ''}</div>${onlineMelding()}
     <div class="week">${week}</div>
     <div class="dagen">${lijst.map(s => `<button class="dag" data-doe="tStart" data-w="${s.id}"><span><b>${esc(s.naam)}</b>${wanneer(s)}, ${s.items.length} ${s.items.length === 1 ? 'oefening' : 'oefeningen'}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>`).join('')
       || '<div class="pad"><p class="mut">Je hebt nog geen training. Maak er eerst een.</p><button class="go" data-tab="schemas">Naar mijn schema\'s</button></div>'}</div>`;
@@ -151,11 +151,12 @@ Object.assign(DOE, {
     if (slaatOp) return false;
     slaatOp = true;
     const t = G.bezig, oefeningen = gedaan(t).map(x => ({ oefening: x.oefening, sets: x.sets.map(s => ({ kg: s.kg, reps: s.reps })) }));
+    const records = nieuweRecords(oefeningen).map(id => G.oefeningen[id].naam);
     G.trainingen.push({ id: nieuwId(), schema: t.schema, naam: t.naam, datum: dagSleutel(new Date(t.start)), minuten: minuten(t), oefeningen });
     G.bezig = null;
     // Meld pas dat het is opgeslagen als het echt op de telefoon staat.
     bewaarGegevens().then(gelukt => {
-      if (gelukt) klaar = { naam: t.naam, sets: oefeningen.reduce((a, x) => a + x.sets.length, 0) };
+      if (gelukt) klaar = { naam: t.naam, sets: oefeningen.reduce((a, x) => a + x.sets.length, 0), records };
       else { G.trainingen.pop(); G.bezig = t; }
       slaatOp = false;
       teken();

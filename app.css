@@ -4,6 +4,8 @@
 :root{color-scheme:dark;--bg:#0a0a0b;--ink:#f7f7f5;--mut:#92929a;--soft:#151517;--line:#232327;--mark:#f7f7f5;--on:#0a0a0b}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
+/* Op het beginscherm van een iPhone is 100% te laag: dan blijft onderaan een lege strook over. */
+@media(display-mode:standalone){html,body{height:100vh}}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Geist,system-ui,sans-serif;overflow:hidden;-webkit-text-size-adjust:100%}
 #app{height:100%;max-width:460px;margin:auto;display:flex;flex-direction:column}
 main{flex:1;overflow-y:auto}
@@ -15,9 +17,6 @@ button{border:0;background:none;cursor:pointer;min-height:44px;border-radius:12p
 .top{padding:calc(26px + env(safe-area-inset-top)) 24px 8px}
 .pad{padding:16px 24px;display:grid;gap:12px}
 .mut{color:var(--mut)}
-.check{display:grid;grid-template-columns:32px 1fr;padding:12px 0;border-bottom:1px solid var(--line)}
-.check b{font-weight:600}
-.check i{font-style:normal;font-weight:600;color:var(--mark)}
 .go,.alt{width:100%;font-weight:600;padding:6px 16px}
 .go{min-height:66px;background:var(--ink);color:var(--on);font-size:18px;border-radius:32px}
 .go:active{background:#cfcfcb}
@@ -70,3 +69,15 @@ textarea.veld{padding:14px 16px;line-height:1.5;resize:none}
 @media(max-height:860px){.top{padding-top:calc(14px + env(safe-area-inset-top))}.log{gap:8px;padding-block:8px}.stap{padding:6px 0}.stap button{width:64px;height:64px}.stap input{font-size:60px}}
 @media(max-height:700px){.top{padding-top:calc(6px + env(safe-area-inset-top));padding-bottom:0}.top h1{font-size:26px}.onder8{margin-top:2px}.punten{margin-top:0}.log{gap:4px;padding-block:4px}.stap button{width:54px;height:54px}.stap input{font-size:44px}.go{min-height:56px}.dag{min-height:92px;padding-block:16px}.week{padding-block:8px 14px}}
 .knop{display:grid;place-items:center;text-decoration:none;text-align:center;color:var(--ink)}.go:disabled{opacity:.5}
+.weken{display:grid;grid-template-columns:repeat(8,1fr);height:134px;align-items:end;text-align:center;font-size:13px;margin-top:14px;color:var(--mut)}
+.weken div{display:flex;flex-direction:column;align-items:center;justify-content:end;height:100%}.weken b{font-weight:500}
+.weken svg{margin-top:5px;fill:#4a4a52}.weken .nu svg{fill:var(--mark)}.weken .nu b{color:var(--ink)}.weken span{border-top:1px solid var(--line);width:100%;padding-top:6px}
+.klein13{font-size:13px;margin-top:6px}
+select.veld{appearance:none;-webkit-appearance:none;font-weight:500;padding-right:44px;background:var(--soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2392929a' stroke-width='2'%3E%3Cpath d='M3 6l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 16px center}
+.groot{font-size:60px;font-weight:500;letter-spacing:-.04em;line-height:1.1}
+.grafiek{position:relative;height:210px}.grafiek svg{width:100%;height:100%;display:block;touch-action:pan-y}
+.grafiek .as{stroke:var(--line)}.grafiek text{fill:var(--mut);font-size:13px}.grafiek polyline{fill:none;stroke:var(--mark);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.grafiek circle{fill:var(--mark);stroke:var(--bg);stroke-width:2}
+#tip{position:absolute;top:0;background:var(--ink);color:var(--on);padding:5px 10px;border-radius:8px;font-size:14px;font-weight:500;pointer-events:none;white-space:nowrap}
+.links{padding:0;text-align:left}.waarde{font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;font-weight:400;padding:8px 0;border-bottom:1px solid var(--line)}th{color:var(--mut)}td:last-child,th:last-child{text-align:right}
+.lijn{border-bottom:1px solid var(--line)}.lijn .keuze{min-height:68px;padding:10px 0}.lijn .alt{margin:4px 0 16px}.oef{padding-bottom:12px}.heel{white-space:nowrap}
