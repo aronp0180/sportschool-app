@@ -12,8 +12,8 @@ const BASIS = [
   ['Overhead push', 'Armen', 1], ['Triceps pushdown', 'Armen', 1], ['Bicep curl', 'Armen', 1], ['Hammer curl', 'Armen', 1], ['Stang biceps', 'Armen', 2.5],
   ['Pull-ups', 'Rug', 2.5, true], ['Dumbbell row single arm', 'Rug', 2], ['Small grip pulldown', 'Rug', 2.5], ['Straight arm pulldown', 'Rug', 2.5],
   ['Lat pulldown', 'Rug', 2.5], ['Roeien met stang', 'Rug', 2.5], ['Deadlift', 'Rug', 2.5],
-  ['Schouderdrukken', 'Schouders', 2.5], ['Zijwaarts heffen', 'Schouders', 1], ['Reverse fly', 'Schouders', 1],
-  ['Squat', 'Benen', 2.5], ['Leg press', 'Benen', 5], ['Leg extension', 'Benen', 2.5], ['Leg curl', 'Benen', 2.5], ['Kuiten heffen', 'Benen', 5]
+  ['Shoulder press', 'Schouders', 2], ['Side raise', 'Schouders', 1], ['Front raise', 'Schouders', 1], ['Reverse fly', 'Schouders', 1],
+  ['Squat', 'Benen', 2.5], ['Lunges', 'Benen', 2], ['Leg press', 'Benen', 5], ['Leg extension', 'Benen', 2.5], ['Leg curl', 'Benen', 2.5], ['Kuiten heffen', 'Benen', 5]
 ];
 
 function nieuweGegevens() {
@@ -43,23 +43,35 @@ function maakOefening(naam) {
   return id;
 }
 
+// Herhalingen 0 betekent: zoveel als je kunt.
+const reps = n => n || 'max';
+const WOORDEN = { een: 1, 'één': 1, twee: 2, drie: 3, vier: 4, vijf: 5, zes: 6, zeven: 7, acht: 8, negen: 9, tien: 10, twaalf: 12, vijftien: 15, twintig: 20 };
+function maakLeesbaar(t) {
+  const w = Object.keys(WOORDEN).join('|');
+  return t
+    .replace(new RegExp(`(^|\\s)(${w})(?=\\s+(?:keer|maal|sets?)(?:\\s|$))`, 'gi'), (_, v, x) => v + WOORDEN[x.toLowerCase()])
+    .replace(new RegExp(`(keer|maal|sets? van)\\s+(${w})(?![a-zà-ÿ])`, 'gi'), (_, v, x) => v + ' ' + WOORDEN[x.toLowerCase()])
+    // "side raise, 9 kilo, 3 keer 12" wordt "side raise 3 keer 12 met 9 kilo"
+    .replace(/([a-zà-ÿ]),?\s*(?:met\s+)?(\d+(?:[.,]\d+)?)\s*(?:kg|kilo),?\s*(\d+\s*(?:x|×|keer|maal|sets?(?:\s+van)?)\s*(?:\d+|max[a-z]*))/gi, '$1 $3 met $2 kilo');
+}
+
 // Herkent zinnen als "Borst: bankdrukken 4 keer 8 met 80 kilo, dips 3 x 10".
 function herken(tekst) {
-  const blokken = tekst.split(/(?=\bdag\s*(?:\d|een|één|twee|drie|vier|vijf)\b)|\n\s*\n|\n(?=[^:\n\d]{2,40}:)/i);
-  const zin = /([a-zà-ÿ][^,.;:\n\d]*?)\s*(\d+)\s*(?:x|×|keer|maal|sets?(?:\s+van)?)\s*(\d+)(?:\s*(?:herhalingen|reps))?(?:\s*(?:met|op)?\s*(\d+(?:[.,]\d+)?)\s*(?:kg|kilo))?/gi;
+  const blokken = maakLeesbaar(tekst).split(/(?=\bdag\s*(?:\d|een|één|twee|drie|vier|vijf)\b)|\n\s*\n|\n(?=[^:\n,]{2,40}:)/i);
+  const zin = /([a-zà-ÿ][^,.;:\n\d]*?)\s*(\d+)\s*(?:x|×|keer|maal|sets?(?:\s+van)?)\s*(\d+|max[a-z]*)(?:\s*(?:herhalingen|reps))?(?:\s*(?:met|op)?\s*(\d+(?:[.,]\d+)?)\s*(?:kg|kilo))?/gi;
   return blokken.map(blok => {
     const kop = blok.match(/^\s*(?:dag\s*\S+\s*)?([^:,]*)[:,]/i);
     const heeftKop = kop && !/\d\s*(x|×|keer|maal|sets?)/i.test(kop[1]);
     const rest = heeftKop ? blok.slice(kop[0].length) : blok;
     const items = [...rest.matchAll(zin)].slice(0, 20).map(m => ({
-      naam: hoofdletter(m[1].replace(/^(en|dan|daarna|plus)\s+/i, '').trim()).slice(0, 40),
-      sets: grens(+m[2], 1, 10), reps: grens(+m[3], 1, 50), kg: m[4] ? leesGetal(m[4]) : undefined
+      naam: hoofdletter(m[1].replace(/^(?:(?:en|dan|daarna|plus)\s+)+/i, '').trim()).slice(0, 40),
+      sets: grens(+m[2], 1, 10), reps: /^m/i.test(m[3]) ? 0 : grens(+m[3], 1, 50), kg: m[4] ? leesGetal(m[4]) : undefined
     }));
     return { naam: hoofdletter((heeftKop && kop[1].trim()) || 'Nieuwe training').slice(0, 30), items };
   }).filter(t => t.items.length);
 }
 
-const OPDRACHT = 'Zet mijn trainingsschema om naar deze vorm, één training per regel, zonder verdere uitleg:\nNaam training: oefening 4 keer 8 met 80 kilo, oefening 3 keer 12 met 22,5 kilo\nLaat "met ... kilo" weg als ik geen gewicht noem. Houd mijn eigen namen voor de oefeningen aan. Mijn schema:\n';
+const OPDRACHT = 'Zet mijn trainingsschema om naar deze vorm, één training per regel, zonder verdere uitleg:\nNaam training: oefening 4 keer 8 met 80 kilo, oefening 3 keer 12 met 22,5 kilo\nLaat "met ... kilo" weg als ik geen gewicht noem. Schrijf "4 keer max" als ik zoveel mogelijk herhalingen doe. Houd mijn eigen namen voor de oefeningen aan. Mijn schema:\n';
 
 function schemaScherm() {
   if (scherm.vertel) return vertelScherm();
@@ -75,7 +87,7 @@ function schemaScherm() {
 function vertelScherm() {
   const v = scherm.voorstel;
   return `<div class="top"><div class="rij"><span class="mut">Nieuw schema</span><button class="link" data-doe="terug">Terug</button></div><h1>${v ? 'Klopt dit zo?' : 'Vertel je schema'}</h1></div><div class="pad">
-    ${v ? v.map(t => `<div class="item"><h2>${esc(t.naam)}</h2>${t.items.map(i => `<div class="rij regel"><span>${esc(i.naam)}</span><b>${i.sets} × ${i.reps}${i.kg ? ', ' + getal(i.kg) + ' kg' : ''}</b></div>`).join('')}</div>`).join('') + `
+    ${v ? v.map(t => `<div class="item"><h2>${esc(t.naam)}</h2>${t.items.map(i => `<div class="rij regel"><span>${esc(i.naam)}</span><b>${i.sets} × ${reps(i.reps)}${i.kg ? ', ' + getal(i.kg) + ' kg' : ''}</b></div>`).join('')}</div>`).join('') + `
       <p class="mut">Een training met dezelfde naam wordt vervangen. De rest blijft staan.</p>
       <button class="go" data-doe="gebruik">Dit schema gebruiken</button><button class="alt" data-doe="tekst">Tekst aanpassen</button>`
     : `<p>Tik in het vak en druk op de microfoon van je toetsenbord. Zeg het zo: borst, bankdrukken 4 keer 8 met 80 kilo.</p>
@@ -92,7 +104,7 @@ function bewerkScherm(s) {
     <label class="mut">Naam van de training<input class="veld" id="naam" value="${esc(s.naam)}" maxlength="30" autocomplete="off"></label>
     ${s.items.map((it, i) => { const o = G.oefeningen[it.oefening]; return `<div class="item"><div class="rij"><input class="veld naam" data-naam="${i}" aria-label="Naam van oefening ${i + 1}" value="${esc(o.naam)}" maxlength="40" autocomplete="off">
       <span class="teller"><button data-doe="omhoog" data-w="${i}" ${i ? '' : 'disabled'} aria-label="${esc(o.naam)} omhoog">↑</button><button data-doe="weg" data-w="${i}" aria-label="${esc(o.naam)} verwijderen">×</button></span></div>
-      <div class="drie"><div>${teller(i, 'sets', it.sets, 'sets')}<small>sets</small></div><div>${teller(i, 'reps', it.reps, 'herhalingen')}<small>herhalingen</small></div>
+      <div class="drie"><div>${teller(i, 'sets', it.sets, 'sets')}<small>sets</small></div><div>${teller(i, 'reps', reps(it.reps), 'herhalingen')}<small>herhalingen</small></div>
       <label><input class="veld kg" data-kg="${i}" inputmode="decimal" autocomplete="off" placeholder="–" value="${it.kg === undefined ? '' : getal(it.kg)}"><small>${o.eigen ? 'extra kg' : 'start kg'}</small></label></div></div>`; }).join('')}
     <button class="go" data-doe="kies">Oefening toevoegen</button>
     <button class="alt" data-doe="verwijder">${scherm.zeker ? 'Zeker weten? Tik nog een keer' : 'Training verwijderen'}</button></div>`;
@@ -135,7 +147,7 @@ const DOE = {
   kiesterug() { scherm.kiezen = false; },
   voegtoe(b) { huidig().items.push({ oefening: b.dataset.w, sets: 3, reps: 10 }); scherm.kiezen = false; },
   eigen() { huidig().items.push({ oefening: maakOefening(hoofdletter(scherm.zoek.trim()).slice(0, 40)), sets: 3, reps: 10 }); scherm.kiezen = false; },
-  tel(b) { const it = huidig().items[b.dataset.w], v = b.dataset.v; it[v] = grens(it[v] + +b.dataset.d, 1, v === 'sets' ? 10 : 50); },
+  tel(b) { const it = huidig().items[b.dataset.w], v = b.dataset.v; it[v] = grens(it[v] + +b.dataset.d, v === 'sets' ? 1 : 0, v === 'sets' ? 10 : 50); },
   omhoog(b) { const L = huidig().items, i = +b.dataset.w; L.splice(i - 1, 0, L.splice(i, 1)[0]); },
   weg(b) { huidig().items.splice(b.dataset.w, 1); },
   verwijder() { if (!scherm.zeker) { scherm.zeker = true; return; } G.schemas = G.schemas.filter(x => x.id !== scherm.open); scherm.open = null; scherm.zeker = false; }
