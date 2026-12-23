@@ -69,3 +69,4 @@ textarea.veld{padding:14px 16px;line-height:1.5;resize:none}
 .stap input::placeholder{color:#55555e}.stap input:focus{background:var(--soft)}
 @media(max-height:860px){.top{padding-top:calc(14px + env(safe-area-inset-top))}.log{gap:8px;padding-block:8px}.stap{padding:6px 0}.stap button{width:64px;height:64px}.stap input{font-size:60px}}
 @media(max-height:700px){.top{padding-top:calc(6px + env(safe-area-inset-top));padding-bottom:0}.top h1{font-size:26px}.onder8{margin-top:2px}.punten{margin-top:0}.log{gap:4px;padding-block:4px}.stap button{width:54px;height:54px}.stap input{font-size:44px}.go{min-height:56px}.dag{min-height:92px;padding-block:16px}.week{padding-block:8px 14px}}
+.knop{display:grid;place-items:center;text-decoration:none;text-align:center;color:var(--ink)}.go:disabled{opacity:.5}

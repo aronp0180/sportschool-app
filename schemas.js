@@ -30,7 +30,7 @@ function bewaarGegevens() {
   // Lukte het lezen niet, overschrijf dan nooit wat er al staat.
   if (opslagFout) { toast('Opslaan is niet gelukt'); return Promise.resolve(false); }
   const kopie = JSON.parse(JSON.stringify(G));
-  wachtrij = wachtrij.then(() => opslag.schrijf('gegevens', kopie)).then(() => true, () => { toast('Opslaan is niet gelukt'); return false; });
+  wachtrij = wachtrij.then(() => opslag.schrijf('gegevens', kopie)).then(() => { onlineStraks(); return true; }, () => { toast('Opslaan is niet gelukt'); return false; });
   return wachtrij;
 }
 
