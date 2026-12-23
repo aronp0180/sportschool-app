@@ -77,7 +77,7 @@ function geschiedenisBlok() {
   if (!lijst.length) return '';
   return `<div class="pad"><h2>Geschiedenis</h2><div>${lijst.slice(0, toonAantal).map(t => {
     const open = openTraining === t.id;
-    return `<div class="lijn"><button class="rij keuze" data-doe="dOpen" data-w="${esc(t.id)}" aria-expanded="${open}"><span>${esc(t.naam)}<br><span class="mut">${kort(t.datum)}, ${t.minuten} min</span></span><span class="mut" aria-hidden="true">${open ? '−' : '+'}</span></button>
+    return `<div class="lijn"><button class="rij keuze" data-doe="dOpen" data-w="${esc(t.id)}" aria-expanded="${open}"><span>${esc(t.naam)}<br><span class="mut">${kort(t.datum)}${t.minuten ? `, ${t.minuten} min` : ''}</span></span><span class="mut" aria-hidden="true">${open ? '−' : '+'}</span></button>
       ${open ? `${t.oefeningen.map(o => `<p class="oef">${esc(G.oefeningen[o.oefening].naam)}<br><span class="mut">${o.sets.map(s => `<span class="heel">${setTekst(s, o.oefening)}</span>`).join(', ')}</span></p>`).join('')}
         <button class="alt" data-doe="dVerwijder" data-w="${esc(t.id)}">${zekerVerwijder === t.id ? 'Zeker weten? Tik nog een keer' : 'Deze training verwijderen'}</button>` : ''}</div>`;
   }).join('')}</div>${lijst.length > toonAantal ? '<button class="alt" data-doe="dMeer">Toon meer</button>' : ''}</div>`;
