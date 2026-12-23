@@ -35,7 +35,7 @@ async function vernieuw() {
       if (!dienst) throw 0;
       await dienst.update();
       const sw = dienst.installing || dienst.waiting;
-      if (!sw) { toast('Je hebt al de nieuwste versie'); vernieuwt = false; onlineNu(); return; }
+      if (!sw) { toast('Je hebt al de nieuwste versie'); vernieuwt = false; onlineKijk(); return; }
       await new Promise((ok, fout) => {
         const kijk = () => sw.state === 'activated' ? ok() : sw.state === 'redundant' && fout();
         sw.addEventListener('statechange', kijk);
@@ -87,7 +87,7 @@ document.addEventListener('change', e => {
     onlineStand = 'bezig';
   } catch { opslagFout = true; }
   teken();
-  onlineNu();
+  onlineKijk();
   // Vraag de telefoon om de gegevens niet zelf op te ruimen.
   try { await navigator.storage?.persist?.(); } catch {}
   if ('serviceWorker' in navigator) {

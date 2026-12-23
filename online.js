@@ -79,7 +79,33 @@ function onlineStraks() {
   clearTimeout(onlineTimer);
   onlineTimer = setTimeout(onlineNu, 3000);
 }
-async function onlineNu() {
+// Zet gegevens van online op dit apparaat. Een lopende training blijft staan, met de oefeningen die erbij horen.
+async function neemOver(gegevens) {
+  const vorige = G, nieuw = { ...gegevens, bezig: G.bezig || null };
+  for (const x of nieuw.bezig?.items || []) nieuw.oefeningen[x.oefening] ??= vorige.oefeningen[x.oefening];
+  G = nieuw;
+  if (await bewaarGegevens()) return true;
+  if (G === nieuw) G = vorige;
+  return false;
+}
+// Kijkt of er online een nieuwere versie staat. Alleen als hier niets is veranderd, neemt de app die over.
+// Geeft true als er daarna nog iets online gezet moet worden.
+async function haalNieuwer(tekst) {
+  const sha = await onlineSha();
+  if (sha === online.sha) return false;
+  if (!sha) { online.sha = undefined; return true; }
+  const daar = await haalOnline();
+  const druk = scherm.open || scherm.vertel || slaatOp || document.activeElement?.matches('input,textarea,select');
+  if (!daar || druk || onlineTekst() !== tekst) return false;
+  if (!await neemOver(daar.gegevens)) return false;
+  await onthoudSha(daar.sha);
+  toast('Bijgewerkt met je online gegevens');
+  teken();
+  return true;
+}
+const onlineKijk = () => { if (!document.hidden) onlineNu(true); };
+
+async function onlineNu(kijk = false) {
   clearTimeout(onlineTimer);
   if (!online.sleutel || botsing || opslagFout || verbindt) return;
   if (onlineLoopt) { onlineNogEens = true; return; }
@@ -87,7 +113,13 @@ async function onlineNu() {
   try {
     for (let poging = 0; poging < 3; poging++) {
       const tekst = onlineTekst(), sha = await vingerafdruk(tekst);
-      if (sha === online.sha) { zetStand('goed'); break; }
+      if (sha === online.sha) { 
+        zetStand('goed');
+        if (!kijk || !await haalNieuwer(tekst)) break;
+        // Zet daarna meteen de eigen schrijfwijze online, anders lijkt het alsof hier iets is veranderd.
+        kijk = false;
+        continue;
+      }
       zetStand('bezig');
       const r = await vraag(bestandPad(), { method: 'PUT', body: JSON.stringify({ message: 'Trainingen bijgewerkt', content: naarBase64(tekst), ...(online.sha ? { sha: online.sha } : {}) }) });
       if (r.ok) { await onthoudSha((await r.json()).content.sha); continue; }
@@ -99,7 +131,7 @@ async function onlineNu() {
       else if (daar.sha !== online.sha) { botsing = daar; zetStand('botsing'); break; }
     }
   } catch (e) {
-    if (e instanceof OnlineFout) zetStand('fout', e.message); else zetStand('wacht');
+    if (e instanceof OnlineFout) zetStand('fout', e.message); else if (onlineStand !== 'goed') zetStand('wacht');
   }
   onlineLoopt = false;
   if (onlineStand === 'bezig') zetStand('wacht');
@@ -197,10 +229,8 @@ Object.assign(DOE, {
   oTerug() {
     if (!zekerTerug && (G.trainingen.length || G.schemas.length || G.bezig)) { zekerTerug = true; return; }
     const daar = botsing;
-    const vorige = G;
-    G = { ...daar.gegevens, bezig: null };
-    bewaarGegevens().then(async gelukt => {
-      if (!gelukt) { G = vorige; return teken(); }
+    neemOver(daar.gegevens).then(async gelukt => {
+      if (!gelukt) return teken();
       botsing = null; zekerTerug = false;
       try { await onthoudSha(daar.sha); } catch {}
       toast('Teruggezet');
@@ -213,5 +243,5 @@ Object.assign(DOE, {
 });
 
 document.addEventListener('input', e => { if (e.target.id === 'sleutel') sleutelTekst = e.target.value; });
-addEventListener('online', onlineNu);
-document.addEventListener('visibilitychange', onlineNu);
+addEventListener('online', onlineKijk);
+document.addEventListener('visibilitychange', () => document.hidden ? onlineNu() : onlineKijk());
