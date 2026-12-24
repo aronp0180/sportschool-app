@@ -1,8 +1,9 @@
 @font-face{font-family:Geist;font-weight:400;src:url(geist-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Geist;font-weight:500;src:url(geist-latin-500-normal.woff2) format("woff2")}
 @font-face{font-family:Geist;font-weight:600;src:url(geist-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Geist;font-weight:800;src:url(geist-latin-800-normal.woff2) format("woff2")}
 @font-face{font-family:Anton;font-weight:400;src:url(anton-latin-400-normal.woff2) format("woff2")}
-:root{--sport:Anton,Impact,"Arial Narrow",sans-serif;color-scheme:dark;--bg:#000;--ink:#f7f7f5;--mut:#92929a;--soft:#151517;--line:#232327;--mark:#d4ff1f;--on:#000}
+:root{--sport:Anton,Impact,"Arial Narrow",sans-serif;color-scheme:dark;--bg:#000;--ink:#f7f7f5;--mut:#92929a;--soft:#151517;--line:#232327;--mark:#ff5f00;--on:#000}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 /* Op het beginscherm van een iPhone is 100% te laag: dan blijft onderaan een lege strook over. */
@@ -45,7 +46,7 @@ textarea.veld{padding:14px 16px;line-height:1.5;resize:none}
 .keuze{width:100%;text-align:left;border-radius:0;min-height:56px}.onder{margin-top:16px}
 .mut b{font-weight:500;color:var(--ink)}.onder8{margin-top:8px}
 .lees{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.beter{--c:#2fd67b}.gelijk{--c:#ffb92e}.lager{--c:#ff5a5f}.uitslag{color:var(--c);white-space:nowrap}
+.beter{--c:#2fd67b}.gelijk{--c:#ffe23d}.lager{--c:#ff2f55}.uitslag{color:var(--c);white-space:nowrap}
 .week{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:13px;padding:18px 18px 22px;color:var(--mut)}
 .week i{display:grid;place-items:center;width:34px;height:34px;margin:4px auto 0;border-radius:50%;font-style:normal;font-size:15px}
 .week .nu i{background:var(--ink);color:var(--on)}.week .raak::after{content:"";display:block;width:6px;height:6px;margin:3px auto -9px;border-radius:50%;background:var(--mark)}
@@ -84,13 +85,13 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;f
 .keus{display:grid;grid-template-columns:1fr 1fr;border-radius:24px;background:var(--soft);padding:4px}.keus button{border-radius:20px;color:var(--mut);font-weight:500}.keus button[aria-pressed=true]{background:var(--ink);color:var(--on)}
 
 /* Sportieve stijl: grote smalle hoofdletters en één felle accentkleur. */
-h1,h2,.dag b,.groot,.waarde,.sets b,.stap input,.go{font-family:var(--sport);font-weight:400;letter-spacing:0;text-transform:uppercase}
+h1,h2,.dag b,.groot,.waarde,.sets b,.stap input{font-family:var(--sport);font-weight:400;letter-spacing:0;text-transform:uppercase}
 h1{font-size:46px;line-height:1.1}h2{font-size:25px;line-height:1.15}
-.go{background:var(--mark);font-size:23px;letter-spacing:.01em}.go:active{background:#b4dc0e}
+.go{background:var(--mark);font-size:20px;font-weight:800;letter-spacing:-.02em}.go:active{background:#d94f00}
 .dag b{font-size:39px;line-height:1.1;margin-bottom:6px}.dag svg{color:var(--mark);stroke-width:2}
 .groot{font-size:84px;line-height:1.05}.waarde{font-size:21px}
 .top:has(.oefening){padding-top:calc(12px + env(safe-area-inset-top));padding-bottom:0}.log{gap:8px;padding-block:8px}.log .stap{padding:5px 0}
-.oefening{font-size:68px;line-height:1.02}.oefening.middel{font-size:58px}.oefening.lang{font-size:46px}
+.top .oefening{font-family:Geist,system-ui,sans-serif;font-weight:800;text-transform:none;letter-spacing:-.045em;font-size:60px;line-height:1.02}.top .oefening.middel{font-size:48px}.top .oefening.lang{font-size:40px}
 .balk{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px;margin-top:4px}.balk button{min-height:36px;padding:0;border-radius:0}
 .balk i{display:block;height:4px;background:#34343a}.balk .af i{background:var(--ink)}.balk .nu i{background:var(--mark)}
 .sets button{border-top-width:3px}.sets b{font-size:22px;line-height:1.25}
@@ -98,9 +99,9 @@ h1{font-size:46px;line-height:1.1}h2{font-size:25px;line-height:1.15}
 .stap input{font-size:58px;line-height:1.1}.stap.zwaar input{font-size:112px;line-height:1.02}
 .hierna{text-align:center;padding-top:2px}
 .nieuw{color:var(--mark)}
-@media(max-height:860px){.top h1{font-size:40px}.top .oefening{font-size:56px}.top .oefening.middel{font-size:48px}.top .oefening.lang{font-size:36px}.stap input{font-size:56px}.stap.zwaar input{font-size:92px}}
-@media(max-height:700px){.top h1{font-size:32px}.top .oefening{font-size:40px}.top .oefening.middel{font-size:36px}.top .oefening.lang{font-size:27px}.stap input{font-size:42px}.stap.zwaar input{font-size:58px}.dag b{font-size:32px}.balk button{min-height:28px}.hierna{display:none}}
-@media(max-width:380px){.dag b{font-size:33px}.top .oefening{font-size:48px}.top .oefening.middel{font-size:38px}}
+@media(max-height:860px){.top h1{font-size:40px}.top .oefening{font-size:52px}.top .oefening.middel{font-size:44px}.top .oefening.lang{font-size:36px}.stap input{font-size:56px}.stap.zwaar input{font-size:92px}}
+@media(max-height:700px){.top h1{font-size:32px}.top .oefening{font-size:38px}.top .oefening.middel{font-size:32px}.top .oefening.lang{font-size:25px}.stap input{font-size:42px}.stap.zwaar input{font-size:58px}.dag b{font-size:32px}.balk button{min-height:28px}.hierna{display:none}}
+@media(max-width:380px){.dag b{font-size:33px}}
 .acties{display:flex;flex:none}.acties svg{display:block;width:26px;height:26px;fill:none;stroke:var(--ink);stroke-width:4;stroke-linecap:round}.acties .link:first-child{padding:0 12px}.acties .link:last-child{padding:0 0 0 8px}
 .top{position:relative}.menu{position:absolute;z-index:2;right:24px;min-width:240px;background:#232327;border-radius:16px;overflow:hidden;box-shadow:0 12px 32px #000}
 .menu button{display:block;width:100%;min-height:56px;padding:0 20px;text-align:left;font-weight:500;border-radius:0}.menu button+button{border-top:1px solid #3a3a40}.menu button:active{background:#34343a}
