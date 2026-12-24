@@ -23,6 +23,7 @@ function teken() {
   $('#main').scrollTop = nu === vorigScherm ? hoogte : 0;
   vorigScherm = nu;
   tekenGrafiek();
+  pasMaten();
 }
 
 // Haalt de nieuwste versie op en start de app opnieuw. Je gegevens en een lopende training blijven staan.
@@ -88,6 +89,7 @@ document.addEventListener('change', e => {
   } catch { opslagFout = true; }
   teken();
   onlineKijk();
+  document.fonts?.ready.then(pasMaten);
   // Vraag de telefoon om de gegevens niet zelf op te ruimen.
   try { await navigator.storage?.persist?.(); } catch {}
   if ('serviceWorker' in navigator) {

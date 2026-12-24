@@ -69,14 +69,14 @@ function setScherm() {
     : volgende >= 0 ? `<button class="go" data-doe="tOefening" data-w="${volgende}">Volgende: ${esc(G.oefeningen[t.items[volgende].oefening].naam)}</button>`
     : '<button class="go" data-doe="tStop">Training afronden</button>';
   const eersteKeer = o.eigen ? 'Eerste keer' : s.kg === null ? 'Eerste keer, vul je gewicht in' : 'Eerste keer, controleer je gewicht';
-  const regelaar = (veld, naam, w) => `<div class="stap"><button data-doe="tStap" data-v="${veld}" data-d="-1" aria-label="Minder ${naam}">−</button><label>${veld === 'kg' ? (o.eigen ? 'extra gewicht (kg)' : 'kilo') : 'herhalingen'}<input id="t${veld}" inputmode="${veld === 'kg' ? 'decimal' : 'numeric'}" autocomplete="off" placeholder="–" value="${w === null ? '' : getal(w)}"></label><button data-doe="tStap" data-v="${veld}" data-d="1" aria-label="Meer ${naam}">+</button></div>`;
+  const regelaar = (veld, naam, w) => `<div class="stap ${veld === 'kg' ? 'zwaar' : ''}"><button data-doe="tStap" data-v="${veld}" data-d="-1" aria-label="Minder ${naam}">−</button><label>${veld === 'kg' ? (o.eigen ? 'extra gewicht (kg)' : 'kilo') : 'herhalingen'}<input id="t${veld}" inputmode="${veld === 'kg' ? 'decimal' : 'numeric'}" autocomplete="off" placeholder="–" value="${w === null ? '' : getal(w)}"></label><button data-doe="tStap" data-v="${veld}" data-d="1" aria-label="Meer ${naam}">+</button></div>`;
   return `<div class="top"><div class="rij"><span class="mut">${esc(t.naam)}, oefening ${t.nu + 1} van ${t.items.length}</span><button class="link" data-doe="tStop">Stoppen</button></div>
-    <h1>${esc(o.naam)}</h1><p class="mut onder8">${vorige ? `Vorige keer: <b>${vorigeTekst(vorige, it.oefening)}</b>` : eersteKeer}</p>
-    <div class="punten">${t.items.map((x, i) => `<button data-doe="tOefening" data-w="${i}" aria-label="${esc(G.oefeningen[x.oefening].naam)}${helemaalKlaar(x) ? ', klaar' : ''}" class="${i === t.nu ? 'nu' : helemaalKlaar(x) ? 'af' : ''}"><i></i></button>`).join('')}</div></div>
+    <h1 class="oefening ${o.naam.length > 16 ? 'lang' : o.naam.length > 11 ? 'middel' : ''}">${esc(o.naam)}</h1><p class="mut onder8">${vorige ? `Vorige keer: <b>${vorigeTekst(vorige, it.oefening)}</b>` : eersteKeer}</p>
+    <div class="balk">${t.items.map((x, i) => `<button data-doe="tOefening" data-w="${i}" aria-label="${esc(G.oefeningen[x.oefening].naam)}${helemaalKlaar(x) ? ', klaar' : ''}" class="${i === t.nu ? 'nu' : helemaalKlaar(x) ? 'af' : ''}"><i></i></button>`).join('')}</div></div>
     <div class="pad log"><div class="sets">${it.sets.map((x, i) => { const g = alles ? oordeel(x, toen[i]) : ''; return `<button data-doe="tSet" data-w="${i}" class="${x.klaar ? 'klaar ' + g : ''} ${i === t.set ? 'nu' : ''}" aria-label="Set ${i + 1}, ${setTekst(x, it.oefening)}${x.klaar ? ', klaar' + UITLEG[g] : ''}">${x.klaar ? '✓ ' : ''}set ${i + 1} ${TEKEN[g]}<b>${setTekst(x, it.oefening)}</b></button>`; }).join('')}</div>
       <div class="rij mut doel"><span>Doel: ${it.doel.sets} × ${reps(it.doel.reps)}</span><span><button class="link" data-doe="tMin" ${it.sets.length < 2 ? 'disabled' : ''} aria-label="Set ${t.set + 1} verwijderen">${zekerSet === t.set ? 'Zeker?' : '− set ' + (t.set + 1)}</button><button class="link" data-doe="tPlus" ${it.sets.length > 11 ? 'disabled' : ''} aria-label="Set toevoegen">+ set</button></span></div>
       ${regelaar('kg', 'gewicht', s.kg)}${regelaar('reps', 'herhalingen', s.reps)}
-      ${hoofdknop}${s.klaar ? `<button class="alt" data-doe="tOngedaan">Set ${t.set + 1} niet gedaan</button>` : ''}</div>`;
+      ${hoofdknop}${s.klaar ? `<button class="alt" data-doe="tOngedaan">Set ${t.set + 1} niet gedaan</button>` : volgende >= 0 ? `<p class="mut hierna">Hierna: ${esc(G.oefeningen[t.items[volgende].oefening].naam)}</p>` : ''}</div>`;
 }
 
 const gedaan = t => t.items.map(it => ({ oefening: it.oefening, sets: it.sets.map((s, i) => ({ ...s, i })).filter(s => s.klaar) })).filter(x => x.sets.length);
@@ -88,6 +88,15 @@ function afrondScherm() {
     <div class="pad">${lijst.map(x => { const toen = vorigeKeer(x.oefening); return `<div class="item"><h2>${esc(G.oefeningen[x.oefening].naam)}</h2><p class="mut">${x.sets.map(s => { const g = oordeel(s, toen[s.i]); return `<span class="uitslag ${g}">${setTekst(s, x.oefening)} ${TEKEN[g]}</span>`; }).join(', ')}</p></div>`; }).join('')}
       ${n ? '<button class="go" data-doe="tBewaar">Opslaan</button>' : ''}<button class="alt" data-doe="tTerug">Verder trainen</button>
       <button class="alt" data-doe="tWeg">${zekerWeg ? 'Zeker weten? Tik nog een keer' : 'Weggooien zonder opslaan'}</button></div>`;
+}
+
+// Maakt een lange naam of een lang getal kleiner, zodat het altijd past zonder een woord af te breken.
+function pasMaten() {
+  for (const el of document.querySelectorAll('.oefening,.stap input,.sets b')) {
+    el.style.fontSize = '';
+    let maat = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollWidth > el.clientWidth && maat > 12) el.style.fontSize = (maat -= 2) + 'px';
+  }
 }
 
 const trainScherm = () => !G.bezig ? startScherm() : G.bezig.afronden ? afrondScherm() : setScherm();
@@ -179,5 +188,6 @@ function trainInvoer(e) {
   if (t.id === 'tkg') zetGewicht(n === undefined ? null : Math.round(n * 100) / 100);
   else nuSet().reps = n >= 1 ? Math.min(200, Math.round(n)) : null;
   document.querySelectorAll('.sets b').forEach((b, i) => b.textContent = setTekst(nuOefening().sets[i], nuOefening().oefening));
+  pasMaten();
   bewaarGegevens();
 }
