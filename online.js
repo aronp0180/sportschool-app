@@ -95,7 +95,7 @@ async function haalNieuwer(tekst) {
   if (sha === online.sha) return false;
   if (!sha) { online.sha = undefined; return true; }
   const daar = await haalOnline();
-  const druk = scherm.open || scherm.vertel || slaatOp || document.activeElement?.matches('input,textarea,select');
+  const druk = scherm.open || scherm.vertel || trainMenu || slaatOp || document.activeElement?.matches('input,textarea,select');
   if (!daar || druk || onlineTekst() !== tekst) return false;
   if (!await neemOver(daar.gegevens)) return false;
   await onthoudSha(daar.sha);

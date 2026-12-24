@@ -110,11 +110,11 @@ function bewerkScherm(s) {
     <button class="alt" data-doe="verwijder">${scherm.zeker ? 'Zeker weten? Tik nog een keer' : 'Training verwijderen'}</button></div>`;
 }
 
-function kiesLijst(s) {
+function kiesLijst(s, voeg = 'voegtoe', eigen = 'eigen') {
   const q = scherm.zoek.trim().toLowerCase();
   const lijst = Object.entries(G.oefeningen).filter(([id, o]) => (o.naam + ' ' + o.groep).toLowerCase().includes(q) && !s.items.some(i => i.oefening === id));
-  return lijst.map(([id, o]) => `<button class="item rij keuze" data-doe="voegtoe" data-w="${id}"><span>${esc(o.naam)}</span><span class="mut">${esc(o.groep)}</span></button>`).join('')
-    + (q && !zoekOefening(q) ? `<button class="go onder" data-doe="eigen">Voeg "${esc(scherm.zoek.trim())}" toe</button>` : '');
+  return lijst.map(([id, o]) => `<button class="item rij keuze" data-doe="${voeg}" data-w="${id}"><span>${esc(o.naam)}</span><span class="mut">${esc(o.groep)}</span></button>`).join('')
+    + (q && !zoekOefening(q) ? `<button class="go onder" data-doe="${eigen}">Voeg "${esc(scherm.zoek.trim())}" toe</button>` : '');
 }
 function kiesScherm(s) {
   return `<div class="top"><div class="rij"><span class="mut">${esc(s.naam)}</span><button class="link" data-doe="kiesterug">Terug</button></div><h1>Oefening kiezen</h1></div>
@@ -157,7 +157,7 @@ const DOE = {
 function schemaInvoer(e) {
   const t = e.target;
   if (t.id === 'tekst') { scherm.tekst = t.value; scherm.fout = ''; $('[role=alert]')?.remove(); return; }
-  if (t.id === 'zoek') { scherm.zoek = t.value; $('#lijst').innerHTML = kiesLijst(huidig()); return; }
+  if (t.id === 'zoek') { scherm.zoek = t.value; $('#lijst').innerHTML = tab === 'trainen' ? kiesTrainLijst() : kiesLijst(huidig()); return; }
   if (t.id === 'naam') { huidig().naam = t.value.trim() || 'Naamloos'; $('#titel').textContent = huidig().naam; }
   else if (t.dataset.naam) G.oefeningen[huidig().items[t.dataset.naam].oefening].naam = t.value.trim() || 'Naamloos';
   else if (t.dataset.kg) { const it = huidig().items[t.dataset.kg], n = leesGetal(t.value); if (n === undefined) delete it.kg; else it.kg = n; }

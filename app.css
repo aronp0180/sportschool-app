@@ -101,3 +101,8 @@ h1{font-size:46px;line-height:1.1}h2{font-size:25px;line-height:1.15}
 @media(max-height:860px){.top h1{font-size:40px}.top .oefening{font-size:56px}.top .oefening.middel{font-size:48px}.top .oefening.lang{font-size:36px}.stap input{font-size:56px}.stap.zwaar input{font-size:92px}}
 @media(max-height:700px){.top h1{font-size:32px}.top .oefening{font-size:40px}.top .oefening.middel{font-size:36px}.top .oefening.lang{font-size:27px}.stap input{font-size:42px}.stap.zwaar input{font-size:58px}.dag b{font-size:32px}.balk button{min-height:28px}.hierna{display:none}}
 @media(max-width:380px){.dag b{font-size:33px}.top .oefening{font-size:48px}.top .oefening.middel{font-size:38px}}
+.acties{display:flex;flex:none}.acties svg{display:block;width:26px;height:26px;fill:none;stroke:var(--ink);stroke-width:4;stroke-linecap:round}.acties .link:first-child{padding:0 12px}.acties .link:last-child{padding:0 0 0 8px}
+.top{position:relative}.menu{position:absolute;z-index:2;right:24px;min-width:240px;background:#232327;border-radius:16px;overflow:hidden;box-shadow:0 12px 32px #000}
+.menu button{display:block;width:100%;min-height:56px;padding:0 20px;text-align:left;font-weight:500;border-radius:0}.menu button+button{border-top:1px solid #3a3a40}.menu button:active{background:#34343a}
+.balk .over i{background:none;border-top:4px dotted #6a6a72}
+.naast{position:fixed;inset:0;z-index:1;width:100%;border-radius:0}
