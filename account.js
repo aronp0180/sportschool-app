@@ -266,7 +266,7 @@ function accountBlok() {
 }
 function kopieBlok() {
   return `<h2>Kopie</h2><p class="mut">Bewaar af en toe zelf een bestand met al je trainingen, bijvoorbeeld in iCloud Drive of Google Drive.</p>
-    <button class="alt" data-doe="kBewaar">Kopie bewaren</button><label class="alt knop kopie">Kopie terugzetten<input type="file" id="kopie" accept=".json,application/json"></label>`;
+    <button class="alt" data-doe="kBewaar">Kopie bewaren</button>`;
 }
 
 // Het accountscherm open je met de knop rechtsboven op Trainen en Dashboard.
@@ -458,18 +458,6 @@ async function verwijderAccount(nieuw) {
   } finally { accDicht = false; }
 }
 
-// Zet een bewaard bestand terug. Wat er al staat, blijft staan. Alleen wat ontbreekt, komt erbij.
-async function zetKopieTerug(bestand) {
-  const g = lees(await bestand.text())?.gegevens;
-  if (!g || !goedeBasis(g) || !Array.isArray(g.trainingen) || !g.trainingen.every(goedeTraining)) return toast('Dit is geen kopie van deze app');
-  const erbij = g.trainingen.filter(t => !G.trainingen.some(x => x.id === t.id)), { groep, algemeen } = G;
-  Object.assign(G, voegSamen(null, basisVan(g), basisVan(G)), { groep, algemeen });
-  G.trainingen.push(...erbij);
-  maakHeel();
-  if (await bewaarGegevens()) toast(erbij.length ? `${erbij.length} ${erbij.length === 1 ? 'training' : 'trainingen'} teruggezet` : 'Alle trainingen stonden er al');
-  teken();
-}
-
 const naarAccount = welk => { accScherm = welk; accMelding = ''; privacyOpen = false; tab = 'account'; };
 Object.assign(DOE, {
   aMaak() { naarAccount('maak'); },
@@ -504,7 +492,6 @@ Object.assign(DOE, {
 
 document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'accform') accountVerstuur(); if (e.target.id === 'naamform') bewaarNaam(); });
 document.addEventListener('input', e => { if (e.target.id === 'aemail') accVeld.email = e.target.value; if (e.target.id === 'aww') accVeld.ww = e.target.value; if (e.target.id === 'mijnnaam') naamVeld = e.target.value; });
-document.addEventListener('change', e => { if (e.target.id === 'kopie' && e.target.files[0]) zetKopieTerug(e.target.files[0]); });
 addEventListener('online', accountKijk);
 // Terug met de terugknop vanaf Google: maak de knoppen weer bruikbaar.
 addEventListener('pageshow', e => { if (e.persisted && accScherm) { accBezig = false; teken(); } });

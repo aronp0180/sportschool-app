@@ -3,13 +3,20 @@
 const alsApp = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const opIphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const opAndroid = /Android/.test(navigator.userAgent);
-let tipOpen = false, installeer = null, tipWeg = false;
+let tipOpen = false, tipKomt = false, installeer = null, tipWeg = false;
 try { tipWeg = !!localStorage.getItem('tipweg'); } catch {}
 
 const magTip = () => (opIphone || opAndroid) && !alsApp();
 const tipKnop = () => magTip() ? '<button class="link tipknop" data-doe="bOpen">Zet TrainClub op je beginscherm</button>' : '';
-const tipBalk = () => magTip() && !tipWeg ? `<div class="tip"><button data-doe="bOpen"><b>Zet TrainClub op je beginscherm</b><span class="mut">Dan opent hij als een echte app</span></button>
-  <button data-doe="bWeg" aria-label="Tip verbergen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div>` : '';
+// Oranje melding boven het menu op Trainen. Hij schuift één keer omhoog, zodra het grote blad weg is.
+let balkKomt = true;
+function tipBalk() {
+  if (!magTip() || tipWeg || tab !== 'trainen' || G.bezig || klaar || moetInloggen() || moetNaam()) return '';
+  const komt = balkKomt && !tipOpen;
+  if (komt) balkKomt = false;
+  return `<div class="tip${komt ? ' komt' : ''}"><button data-doe="bOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M7.5 9.5l4.5 4.5 4.5-4.5M4 17v3.5h16V17"/></svg><span><b>Zet op je beginscherm</b><small>Dan opent hij als een echte app</small></span></button>
+  <button data-doe="bWeg" aria-label="Tip verbergen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div>`;
+}
 
 // Doet de stappen voor op een getekende iPhone. De lijst eronder loopt mee. De tijden staan in app.css.
 const VOORDOEN = `<svg class="voordoen" viewBox="0 0 200 236" aria-hidden="true"><clipPath id="toestel"><rect width="200" height="236" rx="28"/></clipPath><g clip-path="url(#toestel)">
@@ -26,16 +33,31 @@ const VOORDOEN = `<svg class="voordoen" viewBox="0 0 200 236" aria-hidden="true"
     <g class="v-app"><image href="icon-180.png" x="150" y="82" width="32" height="32" clip-path="inset(0 round 9px)"/><text class="label" x="166" y="126">TrainClub</text></g></g>
   <circle class="v-tik" r="13"/></g><rect class="rand" x="1" y="1" width="198" height="234" rx="27"/></svg>`;
 
+// Komt bij het openen in de browser vanzelf omhoog, na het welkomstscherm. Hooguit één keer per bezoek en nooit tijdens een training of het inloggen.
+// Wie is ingelogd en de tip heeft weggetikt, krijgt hem niet meer vanzelf.
+function tipVanzelf() {
+  try {
+    if (!magTip() || (A.uid && tipWeg) || sessionStorage.getItem('tip')) return;
+    setTimeout(() => {
+      if (tipOpen || G.bezig || accScherm || accBezig || isDruk()) return;
+      sessionStorage.setItem('tip', '1');
+      tipOpen = tipKomt = balkKomt = true;
+      teken();
+    }, $('#welkom') ? WELKOM_MS + 200 : 600);
+  } catch {}
+}
+
 function tipBlad() {
   if (!tipOpen) return '';
+  const komt = tipKomt ? ' komt' : '';
+  tipKomt = false;
   const stappen = opIphone
     ? ['Tik op <b>Deel</b>, soms achter <b>•••</b>', 'Kies <b>Zet op beginscherm</b>', 'Tik op <b>Voeg toe</b>']
     : ['Tik rechtsboven op de drie puntjes.', 'Kies <b>Installeren</b> of <b>Toevoegen aan startscherm</b>.'];
-  return `<button class="naast donker" data-doe="bDicht" aria-label="Sluiten"></button><section class="blad" role="dialog" aria-modal="true" aria-labelledby="tipkop">
-    <div class="rij"><span class="mut">Als app</span><button class="link" data-doe="bDicht">Sluiten</button></div>
-    <h2 id="tipkop">Op je beginscherm</h2>
+  return `<button class="naast donker${komt}" data-doe="bDicht" aria-label="Sluiten"></button><section class="blad tipblad${komt}" role="dialog" aria-modal="true" aria-labelledby="tipkop">
+    <h2 id="tipkop">Zet TrainClub op je beginscherm</h2>
     ${installeer ? '<button class="go ruim" data-doe="bInstalleer">Installeren</button>' : `${opIphone ? VOORDOEN : ''}<ol class="doe${opIphone ? ' mee' : ''}">${stappen.map(s => `<li>${s}</li>`).join('')}</ol>`}
-    ${opIphone ? `<p class="mut">Open TrainClub daarna vanaf je beginscherm en log daar ${A.uid ? 'nog één keer ' : ''}in.</p>` : ''}</section>`;
+    ${opIphone ? `<p class="mut">Open TrainClub daarna vanaf je beginscherm en log daar ${A.uid ? 'nog één keer ' : ''}in.</p>` : ''}<button class="alt" data-doe="bDicht">Nu even niet</button></section>`;
 }
 
 const verbergTip = () => { tipWeg = true; try { localStorage.setItem('tipweg', '1'); } catch {} };
@@ -45,5 +67,5 @@ Object.assign(DOE, {
   bWeg() { verbergTip(); },
   bInstalleer() { installeer?.prompt(); installeer = null; tipOpen = false; }
 });
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); installeer = e; });
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installeer = e; if (tipOpen) teken(); });
 addEventListener('appinstalled', () => { verbergTip(); teken(); });
