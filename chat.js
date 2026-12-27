@@ -1,7 +1,33 @@
 // Chatten met AI om een schema te maken. De AI zit achter een eigen adres (zie server/ai.js), zodat er geen sleutel in de app staat.
 // Het gesprek staat alleen in het geheugen: sluit je de app, dan is het weg. Pas als je op de knop tikt, wordt een voorstel opgeslagen.
 const chatAan = accountsAan && !!AI_ADRES;
-let chat = { regels: [], tekst: '', bezig: false, fout: '', sessie: 0 };
+const nieuwChat = () => ({ regels: [], tekst: '', bezig: false, fout: '', sessie, vragen: { stap: 0, antw: {}, gekozen: [] } });
+let chat = nieuwChat();
+
+// De vragenlijst staat in de app zelf: dat gaat snel en kost geen vragen aan de AI. Pas aan het eind gaan alle antwoorden in één keer mee.
+const CHATVRAGEN = [
+  { id: 'Doel', vraag: 'Wat is je belangrijkste doel?', keuzes: ['Spieren opbouwen', 'Sterker worden', 'Afvallen en strakker worden', 'Fitter worden'] },
+  { id: 'Ervaring', vraag: 'Hoe lang doe je al aan krachttraining?', keuzes: ['Ik begin net', 'Korter dan een jaar', '1 tot 3 jaar', 'Langer dan 3 jaar'] },
+  { id: 'Dagen per week', vraag: 'Hoeveel dagen per week wil je trainen? Kies wat je echt volhoudt.', keuzes: ['1', '2', '3', '4', '5', '6'], kort: true },
+  { id: 'Verdeling', vraag: 'Wil je een full body of een split schema?', als: a => a['Dagen per week'] !== '1',
+    keuzes: a => ['Full body: alles in elke training', 'Split: boven en onder', ...(a['Dagen per week'] === '2' ? [] : ['Split: push, pull en benen', 'Split: per spiergroep, zoals borst en triceps']), 'Kies jij maar wat past'] },
+  { id: 'Oefeningen per training', vraag: 'Hoeveel oefeningen wil je per training?', keuzes: ['4, ongeveer 40 minuten', '5 of 6, ongeveer een uur', '7 of 8, ongeveer 75 minuten'] },
+  { id: 'Plek', vraag: 'Waar train je?', keuzes: ['Sportschool met alles', 'Thuis met dumbbells', 'Thuis zonder spullen'] },
+  { id: 'Extra aandacht', vraag: 'Wil je een spiergroep extra aandacht geven? Kies er hooguit twee.', keuzes: ['Borst', 'Rug', 'Schouders', 'Armen', 'Benen', 'Billen', 'Buik'], kort: true, meer: 2, over: 'Nee, alles gelijk' },
+  { id: 'Wensen', vraag: 'Zijn er oefeningen die je graag wilt doen, of juist niet? Typ ze hieronder.', keuzes: [], over: 'Nee, maak mijn schema', leeg: 'Geen' }
+];
+const chatVragen = () => CHATVRAGEN.filter(v => !v.als || v.als(chat.vragen.antw));
+function beantwoord(tekst) {
+  const lijst = chatVragen(), v = chat.vragen;
+  v.antw[lijst[v.stap].id] = tekst.slice(0, 300);
+  v.gekozen = []; v.stap++;
+  // Het aantal dagen bepaalt of er nog een vraag bij komt.
+  const nu = chatVragen();
+  if (v.stap < nu.length) return tekenChat(true);
+  chat.tekst = ['Maak een schema voor mij.', ...nu.map(x => `${x.id}: ${v.antw[x.id]}`)].join('\n').slice(0, 1000);
+  chat.vragen = null;
+  stuurChat();
+}
 
 const CHATFOUT = {
   persoon: 'Je hebt vandaag het maximum aantal vragen gesteld. Morgen kun je weer verder. Zelf een schema maken kan altijd.',
@@ -80,38 +106,65 @@ function voorstelBlok(r, i) {
   return `<div class="voorstel">${r.voorstel.map(t => `<div class="item"><h2>${esc(t.naam)}</h2>${!r.bewaard && vervangt(t) ? '<p class="mut">Vervangt je training met deze naam</p>' : ''}${t.items.map(x => `<div class="rij regel"><span>${esc(x.naam)}${x.nieuw ? ' <small class="mut">nieuw</small>' : ''}</span><b>${x.sets} × ${reps(x.reps)}${x.kg ? ', ' + getal(x.kg) + ' kg' : ''}</b></div>`).join('')}</div>`).join('')}
     ${r.bewaard ? '<p class="mut">Opgeslagen</p>' : `<button class="go" data-doe="cBewaar" data-w="${i}">Dit schema opslaan</button>`}</div>`;
 }
-const gesprek = () => (chat.regels.length ? '' : `<p>Vertel wat je wilt, bijvoorbeeld hoeveel dagen je traint en wat je doel is.</p>
-    <div class="ideeen">${['Maak een schema voor 3 dagen per week', 'Ik begin net met trainen', "Verbeter mijn huidige schema's"].map(t => `<button data-doe="cIdee">${t}</button>`).join('')}</div>
-    <p class="mut klein13">Je berichten en schema's gaan naar Gemini van Google. Deel geen medische of andere gevoelige gegevens. De AI kan fouten maken, dus kijk een voorstel na. Vanaf 18 jaar.</p>`)
+function vragenBlok() {
+  const { stap, antw, gekozen } = chat.vragen, lijst = chatVragen(), v = lijst[stap], keuzes = typeof v.keuzes === 'function' ? v.keuzes(antw) : v.keuzes;
+  const begin = stap ? '' : '<p>Met een paar korte vragen maak ik een schema dat bij je past. Liever zelf vertellen wat je wilt? Typ het dan hieronder.</p>';
+  return begin + lijst.slice(0, stap).map(x => `<div class="bel ai"><span class="lees">AI: </span>${x.vraag}</div><div class="bel ik"><span class="lees">Jij: </span>${esc(antw[x.id])}</div>`).join('')
+    + `<div class="bel ai"><span class="lees">AI: </span>${v.vraag}</div>
+    ${keuzes.length ? `<div class="ideeen ${v.kort ? 'kort' : ''}">${keuzes.map(k => `<button data-doe="${v.meer ? 'cKies' : 'cAntwoord'}" data-w="${k}" ${v.meer ? `aria-pressed="${gekozen.includes(k)}"` : ''}>${k}</button>`).join('')}</div>` : ''}
+    ${v.over ? (gekozen.length ? '<button class="go" data-doe="cVerder">Verder</button>' : `<button class="${keuzes.length ? 'alt' : 'go'}" data-doe="cAntwoord" data-w="${v.leeg || v.over}">${v.over}</button>`) : ''}
+    <div class="rij"><span class="mut klein13">Vraag ${stap + 1} van ${lijst.length}</span>${stap ? '<button class="link" data-doe="cVorige">Vorige vraag</button>' : ''}</div>`
+    + (stap ? '' : `${mijnSchemas() ? `<div class="ideeen"><button data-doe="cIdee">Verbeter mijn huidige schema's</button></div>` : ''}
+    <p class="mut klein13">Je berichten en schema's gaan naar Gemini van Google. Deel geen medische of andere gevoelige gegevens. De AI kan fouten maken, dus kijk een voorstel na. Vanaf 18 jaar.</p>`);
+}
+const gesprek = () => (chat.vragen ? vragenBlok() : '')
   + chat.regels.map((r, i) => `<div class="bel ${r.van}"><span class="lees">${r.van === 'ik' ? 'Jij' : 'AI'}: </span>${esc(r.tekst)}</div>${r.voorstel ? voorstelBlok(r, i) : ''}`).join('')
   + (chat.bezig ? '<div class="bel ai mut">Even denken...</div>' : '')
   + (chat.fout ? `<p role="alert">${esc(chat.fout)}</p><button class="alt" data-doe="cOpnieuw">Probeer opnieuw</button>` : '');
 
+const chatBegonnen = () => chat.regels.length > 0 || chat.vragen?.stap > 0;
+const chatHulp = () => chat.vragen?.stap ? 'Of typ je eigen antwoord' : 'Typ of spreek je bericht in';
 // Tekent alleen het gesprek, zodat het tekstvak en het toetsenbord blijven staan.
 function tekenChat(omlaag) {
   if (tab !== 'schemas' || !$('#gesprek')) return;
   $('#gesprek').innerHTML = gesprek();
   $('#stuur').disabled = chat.bezig;
-  $('#cleeg').hidden = !chat.regels.length;
+  $('#cleeg').hidden = !chatBegonnen();
+  $('#ctekst').placeholder = chatHulp();
   if ($('#ctekst').value !== chat.tekst) $('#ctekst').value = chat.tekst;
   if (omlaag) $('#main').scrollTop = $('#main').scrollHeight;
 }
 function chatScherm() {
-  if (chat.sessie !== sessie) chat = { regels: [], tekst: '', bezig: false, fout: '', sessie };
-  const kop = `<div class="top"><div class="rij"><span class="mut">Nieuw schema</span><span><button class="link" id="cleeg" data-doe="cLeeg" ${chat.regels.length ? '' : 'hidden'}>Opnieuw</button><button class="link" data-doe="terug">Terug</button></span></div><h1>Maak met AI</h1></div>`;
+  if (chat.sessie !== sessie) chat = nieuwChat();
+  const kop = `<div class="top"><div class="rij"><span class="mut">Nieuw schema</span><span><button class="link" id="cleeg" data-doe="cLeeg" ${chatBegonnen() ? '' : 'hidden'}>Opnieuw</button><button class="link" data-doe="terug">Terug</button></span></div><h1>Maak met AI</h1></div>`;
   if (!A.uid || A.verlopen) return `${kop}<div class="pad"><p class="mut">Hier heb je een account voor nodig. Zelf een schema maken kan zonder account.</p>
     ${A.uid ? '' : '<button class="go" data-doe="aMaak">Account maken</button>'}<button class="${A.uid ? 'go' : 'alt'}" data-doe="aInlog">Inloggen</button></div>`;
   return `<div class="chat">${kop}<div class="pad" id="gesprek" role="log">${gesprek()}</div>
-    <div class="invoer"><textarea class="veld" id="ctekst" rows="2" maxlength="1000" aria-label="Je bericht" placeholder="Typ of spreek je bericht in">${esc(chat.tekst)}</textarea>
+    <div class="invoer"><textarea class="veld" id="ctekst" rows="2" maxlength="1000" aria-label="Je bericht" placeholder="${chatHulp()}">${esc(chat.tekst)}</textarea>
     <button id="stuur" data-doe="cStuur" aria-label="Versturen" ${chat.bezig ? 'disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div></div>`;
 }
 
 Object.assign(DOE, {
   cOpen() { scherm.chat = true; },
-  cLeeg() { chat = { regels: [], tekst: '', bezig: false, fout: '', sessie }; },
-  cStuur() { if (chat.tekst.trim()) stuurChat(); return false; },
+  cLeeg() { chat = nieuwChat(); },
+  cStuur() {
+    const t = chat.tekst.trim();
+    if (!t) return false;
+    // Typ je meteen zelf wat je wilt, dan is de vragenlijst niet nodig.
+    if (chat.vragen?.stap) { chat.tekst = ''; beantwoord(t); } else { chat.vragen = null; stuurChat(); }
+    return false;
+  },
+  cAntwoord(b) { beantwoord(b.dataset.w); return false; },
+  cKies(b) {
+    const g = chat.vragen.gekozen, k = b.dataset.w;
+    chat.vragen.gekozen = g.includes(k) ? g.filter(x => x !== k) : [...g, k].slice(-2);
+    tekenChat(true);
+    return false;
+  },
+  cVerder() { beantwoord(chat.vragen.gekozen.join(' en ')); return false; },
+  cVorige() { chat.vragen.stap--; chat.vragen.gekozen = []; tekenChat(true); return false; },
   cOpnieuw() { stuurChat(); return false; },
-  cIdee(b) { chat.tekst = b.textContent; stuurChat(); return false; },
+  cIdee(b) { chat.vragen = null; chat.tekst = b.textContent; stuurChat(); return false; },
   cBewaar(b) {
     const r = chat.regels[b.dataset.w];
     if (r.bewaard) return false;
