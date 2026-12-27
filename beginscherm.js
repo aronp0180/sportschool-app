@@ -37,7 +37,7 @@ const VOORDOEN = `<svg class="voordoen" viewBox="0 0 200 236" aria-hidden="true"
 // Wie is ingelogd en de tip heeft weggetikt, krijgt hem niet meer vanzelf.
 function tipVanzelf() {
   try {
-    if (!magTip() || (A.uid && tipWeg) || sessionStorage.getItem('tip')) return;
+    if (opslagFout || !magTip() || (A.uid && tipWeg) || sessionStorage.getItem('tip')) return;
     setTimeout(() => {
       if (tipOpen || G.bezig || accScherm || accBezig || isDruk()) return;
       sessionStorage.setItem('tip', '1');

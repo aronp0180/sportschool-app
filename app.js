@@ -43,7 +43,7 @@ function teken() {
   catch (e) {
     console.error(e);
     $('#main').innerHTML = `<div class="top"><h1>Er ging iets mis</h1></div><div class="pad"><p class="mut">Dit scherm kan nu niet getoond worden. Je trainingen staan nog op je telefoon. Tik op App vernieuwen. Helpt dat niet, bewaar dan een kopie.</p>
-      <button class="go" id="ververs">App vernieuwen</button><button class="alt" data-doe="kBewaar">Kopie bewaren</button></div>`;
+      <button class="go" id="opnieuw">App vernieuwen</button><button class="alt" data-doe="kBewaar">Kopie bewaren</button></div>`;
     $('#nav').hidden = false;
     tekenMenu();
   }
@@ -92,6 +92,8 @@ function herlaadVers() {
   if (vanzelf) location.reload(); else $('#nieuw').innerHTML = nieuwBalk();
 }
 opslag.verouderd = herlaadVers;
+// Heeft de telefoon de opslag gewist terwijl de app nog openstond, dan zet de app alles wat hij nog weet er meteen weer in.
+opslag.leeg = () => { if (A.uid) bewaarAccount().catch(() => {}); else bewaarGegevens(); };
 const kijkVers = () => { if (!document.hidden) opslag.oud ? herlaadVers() : opslag.kijk(); };
 document.addEventListener('visibilitychange', kijkVers);
 addEventListener('focus', kijkVers);
@@ -100,7 +102,8 @@ addEventListener('pageshow', e => { if (e.persisted) kijkVers(); });
 document.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
-  if (opslag.oud || b.id === 'opnieuw') return location.reload();
+  if (opslag.oud) return location.reload();
+  if (b.id === 'opnieuw') return void wachtrij.then(() => location.reload());   // Eerst het laatste bewaren afmaken.
   if (b.dataset.doe !== 'tOver') zekerOver = false;
   if (b.dataset.doe !== 'tMin') zekerSet = null;
   if (b.dataset.doe !== 'dVerwijder') zekerVerwijder = null;

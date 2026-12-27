@@ -68,6 +68,8 @@ const opslag = {
     return uit;
   },
 
+  // Voor hulpjes zoals de laatst opgehaalde stand van je groep. Zonder stempel, zodat een ander tabblad er niets van merkt.
+  schrijfLos(naam, waarde) { return this.oud ? Promise.resolve() : this.doe('readwrite', s => { s.put(waarde, naam); }); },
   schrijf(naam, waarde) { return this.schrijfAlles({ [naam]: waarde }); },
   schrijfAlles(alles) {
     const klus = this.rij.then(() => this.zet(alles));
@@ -94,11 +96,15 @@ const opslag = {
   },
 
   // De stempel is nog die van de start, of dit tabblad schreef zelf als laatste.
-  vanMij(stempel) { return stempel === this.stempel || (typeof stempel === 'string' && stempel.startsWith(this.wie + '-')); },
+  // Is er geen stempel meer, dan heeft de telefoon de opslag gewist. Dan is wat dit tabblad nog weet het beste wat er is.
+  vanMij(stempel) { return stempel === undefined || stempel === this.stempel || (typeof stempel === 'string' && stempel.startsWith(this.wie + '-')); },
   // Kijkt of een ander tabblad intussen iets heeft bewaard. Staat in de rij, zodat eigen schrijfwerk eerst klaar is.
   kijk() {
     this.rij = this.rij.then(async () => {
-      if (this.gelezen && !this.oud && !this.vanMij(await this.lees('stempel'))) this.isOud();
+      if (!this.gelezen || this.oud) return;
+      const stempel = await this.lees('stempel');
+      if (!this.vanMij(stempel)) this.isOud();
+      else if (stempel === undefined && this.stempel !== undefined) this.leeg?.();
     }).catch(() => {});
     return this.rij;
   },

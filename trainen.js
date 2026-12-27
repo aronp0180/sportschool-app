@@ -213,14 +213,18 @@ Object.assign(DOE, {
     if (slaatOp) return false;
     slaatOp = true;
     const t = G.bezig, oefeningen = gedaan(t).map(x => ({ oefening: x.oefening, sets: x.sets.map(s => ({ kg: s.kg, reps: s.reps })) }));
+    // Lukte opslaan eerder niet, dan stond de training weer open. Hij houdt dan dezelfde code, zodat hij er niet dubbel in komt.
+    const id = t.id ||= nieuwId();
+    G.trainingen = G.trainingen.filter(x => x.id !== id);
+    nietMeerGewist(id);
     const records = nieuweRecords(oefeningen).map(id => G.oefeningen[id].naam);
-    const id = nieuwId();
     G.trainingen.push({ id, schema: t.schema, naam: t.naam, datum: dagSleutel(new Date(t.start)), minuten: minuten(t), oefeningen });
     G.bezig = null;
     // Meld pas dat het is opgeslagen als het echt op de telefoon staat.
     bewaarGegevens().then(gelukt => {
       if (gelukt) klaar = { naam: t.naam, sets: oefeningen.reduce((a, x) => a + x.sets.length, 0), records };
-      else { verwijderTrainingen([id]); G.bezig = t; }
+      // Anders blijft de training open, zodat je het nog eens kunt proberen. Hij staat wel al bij je trainingen: zo gaat hij alvast naar je account.
+      else G.bezig = t;
       slaatOp = false;
       teken();
       onlineNu();

@@ -113,7 +113,7 @@ async function haalGroep() {
   groepHaalt = false;
   if (s === sessie) {
     groepFout = fout;
-    opslag.schrijf('groep', groepStanden).catch(() => {});
+    opslag.schrijfLos('groep', groepStanden).catch(() => {});
     if (groepDoelen().some(g => !doel.includes(g.id))) haalGroep();   // Je koos intussen een andere groep.
   }
   if ((trainMenu === 'groep' || tab === 'groep' || scherm.groep) && !document.activeElement?.matches('input,textarea,select')) teken();
@@ -310,7 +310,7 @@ async function verlaatGroep({ id }) {
   if (id === ALGEMEEN.id) delete G.algemeen; else zetVrienden(mijnVrienden().filter(g => g.id !== id));
   if (A.gedeeld) delete A.gedeeld[id];
   delete groepStanden[id];
-  opslag.schrijf('groep', groepStanden).catch(() => {});
+  opslag.schrijfLos('groep', groepStanden).catch(() => {});
   await bewaarAccount();
 }
 

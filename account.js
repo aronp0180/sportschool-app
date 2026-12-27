@@ -51,7 +51,7 @@ async function geldigToken() {
     throw new Error('Token vernieuwen lukt niet');
   }
   Object.assign(A, tokens(d));
-  await bewaarAccount();
+  await bewaarOfDoor();
   return A.token;
 }
 
@@ -78,6 +78,10 @@ function bewaarAccount() {
   wachtrij = klus.catch(() => {});
   return klus;
 }
+
+// Tijdens het online zetten: lukt bewaren op de telefoon niet, dan gaat de app toch door, zodat alles in elk geval in je account staat.
+// Alleen een tabblad met oude gegevens stopt.
+const bewaarOfDoor = () => bewaarAccount().catch(e => { if (opslag.oud || opslagFout) throw e; });
 
 // Je vriendengroepen. Een oudere versie bewaarde er maar één, in "groep".
 const groepenVan = b => (Array.isArray(b?.groepen) ? b.groepen : b?.groep ? [b.groep] : []).filter(g => goedId(g?.id) && typeof g.naam === 'string');
@@ -186,6 +190,7 @@ function haalKwijtTerug() {
   const kwijt = Object.keys(A.bekend).filter(tid => !hier.has(tid) && !gewist.has(tid));
   for (const tid of kwijt) delete A.bekend[tid];
   if (kwijt.length) delete A.vanaf;   // Haalt alles opnieuw op. Wat de app al kent, slaat hij over.
+  return kwijt.length > 0;
 }
 
 // Wat er hier anders is dan online.
@@ -216,7 +221,7 @@ async function zetVerschil() {
       else if (x.weg) { delete A.bekend[x.tid]; nietMeerGewist(x.tid); }
       else A.bekend[x.tid] = x.h;
     });
-    await bewaarAccount();
+    await bewaarOfDoor();
   }
 }
 
@@ -234,8 +239,8 @@ async function accountNu() {
   accLoopt = true;
   const s = sessie;
   try {
-    for (let poging = 0; ; poging++) {
-      haalKwijtTerug();
+    for (let poging = 0, kwijt = false, vanaf = A.vanaf; ; poging++) {
+      kwijt = haalKwijtTerug() || kwijt;
       if (accStand !== 'goed' || verschil().length) zetAccStand('bezig');
       const docs = (await db(`/gebruikers/${A.uid}:runQuery`, { structuredQuery: {
         from: [{ collectionId: 'gegevens' }], orderBy: [{ field: { fieldPath: 'gewijzigd' } }],
@@ -243,13 +248,15 @@ async function accountNu() {
       } })).filter(x => x.document).map(x => x.document);
       // Ben je net iets aan het aanpassen, wacht dan met overnemen.
       if (isDruk() && docs.some(isNieuws)) { zetAccStand('wacht'); accTimer = setTimeout(accountNu, 15000); break; }
-      if (neemWijzigingen(docs)) { await bewaarAccount(); if (s !== sessie) break; if (!isDruk()) teken(); }
+      if (neemWijzigingen(docs)) { await bewaarOfDoor(); if (s !== sessie) break; if (!isDruk()) teken(); }
+      if (opslag.oud) break;
       try { await zetVerschil(); }
       catch (e) { if (poging < 3 && ['FAILED_PRECONDITION', 'ALREADY_EXISTS', 'ABORTED'].includes(e.code)) continue; throw e; }
       // Alles staat in je account. De oude opslag op GitHub blijft daar staan, maar wordt niet meer bijgewerkt.
       if (online.sleutel) { online = {}; botsing = null; await opslag.schrijf('online', {}); }
       A.laatst = Date.now();
-      await bewaarAccount();
+      // Is er niets veranderd, dan hoeft de telefoon niet alles opnieuw te bewaren. Dat gebeurt anders bij elke blik op de app.
+      if (kwijt || A.vanaf !== vanaf) await bewaarOfDoor();
       zetAccStand('goed');
       if (A.naam && !G.naam) { G.naam = A.naam; delete A.naam; await bewaarAccount(); bewaarGegevens(); if (!isDruk()) teken(); }   // Google weet je naam al.
       if (moetNaam() && !$('#mijnnaam')) teken();
@@ -406,7 +413,7 @@ async function naarGoogle(wat) {
   try {
     const poging = { state: willekeurig(), nonce: willekeurig(), wat, tijd: Date.now() };
     await wachtrij;
-    await opslag.schrijf('google', poging);
+    await opslag.schrijfLos('google', poging);
     location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
       client_id: FIREBASE.googleId, redirect_uri: terugAdres(), response_type: 'id_token', scope: 'openid email profile', hl: 'nl',
       state: poging.state, nonce: await sha256(poging.nonce), ...(A.uid ? { login_hint: A.email } : { prompt: 'select_account' })
@@ -420,7 +427,7 @@ async function terugVanGoogle() {
   if (!accountsAan || !uit.has('state') || !(uit.has('id_token') || uit.has('error'))) return;
   history.replaceState(null, '', location.pathname);   // Het bewijs hoort niet in het adres te blijven staan.
   const poging = await opslag.lees('google').catch(() => {});
-  await opslag.schrijf('google', null).catch(() => {});
+  await opslag.schrijfLos('google', null).catch(() => {});
   naarAccount(poging?.wat === 'weg' && A.uid ? 'weg' : 'inlog');
   if (!poging || poging.state !== uit.get('state') || Date.now() - poging.tijd > 9e5) {
     accMelding = 'Deze inlog hoort niet bij dit scherm. Open de app vanaf je beginscherm en probeer het nog eens. Blijft dit gebeuren, gebruik dan e-mail en wachtwoord.';
