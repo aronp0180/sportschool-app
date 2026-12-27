@@ -101,6 +101,7 @@ document.addEventListener('change', e => {
     onlineStand = 'bezig';
   } catch { opslagFout = true; }
   teken();
+  welkom();
   onlineKijk();
   await terugVanGoogle();
   accountKijk();

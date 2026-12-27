@@ -130,3 +130,24 @@ h1{font-size:46px;line-height:1.1}h2{font-size:25px;line-height:1.15}
 .samen{font-size:64px}.keus.vier{grid-template-columns:repeat(4,1fr)}.keus.vier button{font-size:15px;padding:0}
 .rang{list-style:none;margin:4px 0 0;padding:0}.rang li{padding:12px 0}.rang b{font-weight:600;font-size:18px;overflow-wrap:anywhere}.rang .rij>span{flex:none;font-family:var(--sport);font-size:24px;line-height:1.2;text-transform:uppercase}
 .staaf{height:8px;margin:7px 0 5px}.staaf svg{display:block;fill:#5c5c66}.rang .ik .staaf svg{fill:var(--mark)}.rang small{font-size:14px;color:var(--mut)}
+/* Welkomstscherm. De tijden horen bij WELKOM_MS in welkom.js. */
+#welkom{position:fixed;inset:0;z-index:10;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;animation:welkom-weg .25s 1.75s ease-in both}
+#welkom svg{width:140px;margin-bottom:30px;overflow:visible;fill:var(--ink)}
+#welkom .links,#welkom .rechts{fill:var(--mark)}
+#welkom .links rect,#welkom .rechts rect{animation:schijf .3s .1s cubic-bezier(.3,0,.2,1) both}
+#welkom g g rect:last-child{animation-delay:.24s}
+#welkom .links{--van:-230px}#welkom .rechts{--van:230px}
+/* Stang en steel gaan even snel, zodat ze aan elkaar vast blijven. */
+#welkom .stang{animation:til .5s .6s cubic-bezier(.3,1.5,.5,1) both}
+#welkom .steel{transform-origin:256px 408px;animation:steel .5s .6s cubic-bezier(.3,1.5,.5,1) both}
+#welkom p,#welkom strong{overflow:hidden}
+#welkom p{color:var(--mut);font-size:17px;font-weight:500}
+#welkom strong{font:400 52px/1.2 var(--sport);text-transform:uppercase}
+#welkom span{display:block;animation:tekst .35s .85s cubic-bezier(.2,.8,.2,1) both}
+#welkom strong span{animation-delay:.95s}
+@keyframes schijf{from{transform:translateX(var(--van));opacity:0}}
+@keyframes til{from{transform:translateY(196px)}}
+@keyframes steel{from{transform:scaleY(.1967)}}
+@keyframes tekst{from{transform:translateY(110%)}}
+@keyframes welkom-weg{to{opacity:0}}
+@media(prefers-reduced-motion:reduce){#welkom :is(rect,g,span){animation:none!important}}
