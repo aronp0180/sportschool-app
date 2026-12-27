@@ -51,7 +51,7 @@ async function geldigToken() {
     throw new Error('Token vernieuwen lukt niet');
   }
   Object.assign(A, tokens(d));
-  await bewaarAccount();
+  await bewaarOfDoor();
   return A.token;
 }
 
@@ -78,6 +78,10 @@ function bewaarAccount() {
   wachtrij = klus.catch(() => {});
   return klus;
 }
+
+// Tijdens het online zetten: lukt bewaren op de telefoon niet, dan gaat de app toch door, zodat alles in elk geval in je account staat.
+// Alleen een tabblad met oude gegevens stopt.
+const bewaarOfDoor = () => bewaarAccount().catch(e => { if (opslag.oud || opslagFout) throw e; });
 
 // Je vriendengroepen. Een oudere versie bewaarde er maar één, in "groep".
 const groepenVan = b => (Array.isArray(b?.groepen) ? b.groepen : b?.groep ? [b.groep] : []).filter(g => goedId(g?.id) && typeof g.naam === 'string');
@@ -147,17 +151,20 @@ function neemWijzigingen(docs) {
     if (!(A.vanaf > vanaf)) A.vanaf = vanaf;
     if (docId(d) === 'basis') A.basisTijd = d.updateTime;
   }
+  const gewist = new Set(G.gewist);
   for (const d of nieuws) {
     if (d === basis) continue;
     const tid = docId(d).slice(2), i = G.trainingen.findIndex(t => t.id === tid), weet = A.bekend[tid];
     if (docWeg(d)) {
       if (i >= 0) G.trainingen.splice(i, 1);
       delete A.bekend[tid];
+      nietMeerGewist(tid);
       continue;
     }
     const t = lees(docTekst(d));
     if (!goedeTraining(t) || t.id !== tid) continue;
     if (i < 0 && weet !== undefined) continue;   // Hier verwijderd, dat gaat zo online.
+    if (i < 0 && gewist.has(tid)) { A.bekend[tid] = hash(docTekst(d)); continue; }   // Hier verwijderd voordat de app wist dat hij online stond.
     if (i < 0) G.trainingen.push(t);
     else if (weet === undefined || hash(tekstVan(G.trainingen[i])) === weet) G.trainingen[i] = t;
     A.bekend[tid] = hash(docTekst(d));
@@ -166,16 +173,36 @@ function neemWijzigingen(docs) {
   return nieuws.length > 0;
 }
 
+// De app onthoudt welke trainingen jij hebt verwijderd. Alleen die worden ook online gewist.
+// Mist er een training zonder dat jij hem verwijderde, dan haalt de app hem terug uit je account.
+function verwijderTrainingen(ids) {
+  const weg = new Set(ids);
+  G.trainingen = G.trainingen.filter(t => !weg.has(t.id));
+  if (A.uid) G.gewist = [...new Set([...(G.gewist || []), ...ids])];
+}
+function nietMeerGewist(tid) {
+  if (!G.gewist) return;
+  G.gewist = G.gewist.filter(id => id !== tid);
+  if (!G.gewist.length) delete G.gewist;
+}
+function haalKwijtTerug() {
+  const hier = new Set(G.trainingen.map(t => t.id)), gewist = new Set(G.gewist);
+  const kwijt = Object.keys(A.bekend).filter(tid => !hier.has(tid) && !gewist.has(tid));
+  for (const tid of kwijt) delete A.bekend[tid];
+  if (kwijt.length) delete A.vanaf;   // Haalt alles opnieuw op. Wat de app al kent, slaat hij over.
+  return kwijt.length > 0;
+}
+
 // Wat er hier anders is dan online.
 function verschil() {
-  const basis = tekstVan(basisVan(G)), lijst = [], hier = new Set();
+  const basis = tekstVan(basisVan(G)), lijst = [], hier = new Set(), gewist = new Set(G.gewist);
   if (basis !== A.basis) lijst.push({ id: 'basis', tekst: basis });
   for (const t of G.trainingen) {
     const tekst = tekstVan(t), h = hash(tekst);
     hier.add(t.id);
     if (A.bekend[t.id] !== h) lijst.push({ id: 't_' + t.id, tid: t.id, tekst, h });
   }
-  for (const tid of Object.keys(A.bekend)) if (!hier.has(tid)) lijst.push({ id: 't_' + tid, tid, weg: true });
+  for (const tid of Object.keys(A.bekend)) if (!hier.has(tid) && gewist.has(tid)) lijst.push({ id: 't_' + tid, tid, weg: true });
   return lijst;
 }
 
@@ -191,10 +218,10 @@ async function zetVerschil() {
     })));
     deel.forEach((x, j) => {
       if (x.id === 'basis') { A.basis = x.tekst; A.basisTijd = antwoord.writeResults[j].updateTime; }
-      else if (x.weg) delete A.bekend[x.tid];
+      else if (x.weg) { delete A.bekend[x.tid]; nietMeerGewist(x.tid); }
       else A.bekend[x.tid] = x.h;
     });
-    await bewaarAccount();
+    await bewaarOfDoor();
   }
 }
 
@@ -207,12 +234,13 @@ function accountStraks() {
 }
 async function accountNu() {
   clearTimeout(accTimer);
-  if (!A.uid || A.verlopen || accDicht || opslagFout) return;
+  if (!A.uid || A.verlopen || accDicht || opslagFout || opslag.oud) return;
   if (accLoopt) { accNogEens = true; return; }
   accLoopt = true;
   const s = sessie;
   try {
-    for (let poging = 0; ; poging++) {
+    for (let poging = 0, kwijt = false, vanaf = A.vanaf; ; poging++) {
+      kwijt = haalKwijtTerug() || kwijt;
       if (accStand !== 'goed' || verschil().length) zetAccStand('bezig');
       const docs = (await db(`/gebruikers/${A.uid}:runQuery`, { structuredQuery: {
         from: [{ collectionId: 'gegevens' }], orderBy: [{ field: { fieldPath: 'gewijzigd' } }],
@@ -220,13 +248,15 @@ async function accountNu() {
       } })).filter(x => x.document).map(x => x.document);
       // Ben je net iets aan het aanpassen, wacht dan met overnemen.
       if (isDruk() && docs.some(isNieuws)) { zetAccStand('wacht'); accTimer = setTimeout(accountNu, 15000); break; }
-      if (neemWijzigingen(docs)) { await bewaarAccount(); if (s !== sessie) break; if (!isDruk()) teken(); }
+      if (neemWijzigingen(docs)) { await bewaarOfDoor(); if (s !== sessie) break; if (!isDruk()) teken(); }
+      if (opslag.oud) break;
       try { await zetVerschil(); }
       catch (e) { if (poging < 3 && ['FAILED_PRECONDITION', 'ALREADY_EXISTS', 'ABORTED'].includes(e.code)) continue; throw e; }
       // Alles staat in je account. De oude opslag op GitHub blijft daar staan, maar wordt niet meer bijgewerkt.
       if (online.sleutel) { online = {}; botsing = null; await opslag.schrijf('online', {}); }
       A.laatst = Date.now();
-      await bewaarAccount();
+      // Is er niets veranderd, dan hoeft de telefoon niet alles opnieuw te bewaren. Dat gebeurt anders bij elke blik op de app.
+      if (kwijt || A.vanaf !== vanaf) await bewaarOfDoor();
       zetAccStand('goed');
       if (A.naam && !G.naam) { G.naam = A.naam; delete A.naam; await bewaarAccount(); bewaarGegevens(); if (!isDruk()) teken(); }   // Google weet je naam al.
       if (moetNaam() && !$('#mijnnaam')) teken();
@@ -383,7 +413,7 @@ async function naarGoogle(wat) {
   try {
     const poging = { state: willekeurig(), nonce: willekeurig(), wat, tijd: Date.now() };
     await wachtrij;
-    await opslag.schrijf('google', poging);
+    await opslag.schrijfLos('google', poging);
     location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
       client_id: FIREBASE.googleId, redirect_uri: terugAdres(), response_type: 'id_token', scope: 'openid email profile', hl: 'nl',
       state: poging.state, nonce: await sha256(poging.nonce), ...(A.uid ? { login_hint: A.email } : { prompt: 'select_account' })
@@ -397,7 +427,7 @@ async function terugVanGoogle() {
   if (!accountsAan || !uit.has('state') || !(uit.has('id_token') || uit.has('error'))) return;
   history.replaceState(null, '', location.pathname);   // Het bewijs hoort niet in het adres te blijven staan.
   const poging = await opslag.lees('google').catch(() => {});
-  await opslag.schrijf('google', null).catch(() => {});
+  await opslag.schrijfLos('google', null).catch(() => {});
   naarAccount(poging?.wat === 'weg' && A.uid ? 'weg' : 'inlog');
   if (!poging || poging.state !== uit.get('state') || Date.now() - poging.tijd > 9e5) {
     accMelding = 'Deze inlog hoort niet bij dit scherm. Open de app vanaf je beginscherm en probeer het nog eens. Blijft dit gebeuren, gebruik dan e-mail en wachtwoord.';
