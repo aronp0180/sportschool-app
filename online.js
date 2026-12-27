@@ -75,7 +75,7 @@ async function onthoudSha(sha) {
 }
 
 function onlineStraks() {
-  if (!online.sleutel) return;
+  if (!online.sleutel || A.uid) return;
   clearTimeout(onlineTimer);
   onlineTimer = setTimeout(onlineNu, 3000);
 }
@@ -107,7 +107,7 @@ const onlineKijk = () => { if (!document.hidden) onlineNu(true); };
 
 async function onlineNu(kijk = false) {
   clearTimeout(onlineTimer);
-  if (!online.sleutel || botsing || opslagFout || verbindt) return;
+  if (!online.sleutel || A.uid || botsing || opslagFout || verbindt) return;
   if (onlineLoopt) { onlineNogEens = true; return; }
   onlineLoopt = true;
   try {

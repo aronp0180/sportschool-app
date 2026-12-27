@@ -1,0 +1,283 @@
+// Groepen: je deelt per oefening je laatste keer en je record, en je totalen per week. Losse trainingen deel je niet.
+// De code van een groep is ook de plek in de database. Zonder code is een groep niet te vinden.
+const CODETEKENS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // Zonder I, L, O, 0 en 1, want die lijken op elkaar.
+let groepStand = null;           // { id, tijd, leden: [{ uid, naam, laatste }] }, ook bewaard voor als je geen bereik hebt
+let groepVeld = { code: '', naam: '', ik: null }, groepMelding = '', groepBezig = false, zekerVerlaat = false, groepFout = false, groepHaalt = false;
+
+const toonCode = c => c.slice(0, 4) + '-' + c.slice(4);
+const nieuweCode = () => Array.from(crypto.getRandomValues(new Uint32Array(8)), n => CODETEKENS[n % CODETEKENS.length]).join('');
+const groepsNaam = () => (G.naam || '').trim().slice(0, 20) || 'Naamloos';
+
+// De maandag van de week waarin een dag valt, een aantal weken terug.
+const maandagVan = (d, terug = 0) => dagSleutel(new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7 - terug * 7));
+
+// Per week: aantal trainingen, kilo's (gewicht keer herhalingen) en nieuwe records. En hoeveel weken op rij je trainde.
+function mijnWeken() {
+  const weken = {}, beste = new Map();
+  for (const t of opDatum()) {
+    const w = weken[maandagVan(dagVan(t.datum))] ??= { n: 0, kg: 0, r: 0 }, vandaag = new Map();
+    w.n++;
+    for (const o of t.oefeningen) {
+      w.kg += o.sets.reduce((a, s) => a + s.kg * s.reps, 0);
+      const b = besteVan(o.sets);
+      if (beterDan(b, vandaag.get(o.oefening))) vandaag.set(o.oefening, b);
+    }
+    // De allereerste keer telt niet als record, net als in je eigen dashboard.
+    for (const [id, b] of vandaag) { if (beste.has(id) && beterDan(b, beste.get(id))) w.r++; if (beterDan(b, beste.get(id))) beste.set(id, b); }
+  }
+  const lijst = Object.keys(weken).sort();
+  let reeks = 0;
+  for (let i = lijst.length - 1; i >= 0 && lijst[i] === maandagVan(dagVan(lijst.at(-1)), reeks); i--) reeks++;
+  return { weken: Object.fromEntries(lijst.slice(-5).map(w => [w, { ...weken[w], kg: Math.round(weken[w].kg) }])), reeks };
+}
+const mijnDeel = () => ({ laatste: mijnOverzicht(), ...mijnWeken() });
+
+// Per oefening de sets van de laatste keer, en je record.
+function mijnOverzicht() {
+  const laatste = new Map();
+  for (const t of opDatum().reverse()) for (const o of t.oefeningen) {
+    if (laatste.has(o.oefening)) continue;
+    const { naam, eigen } = G.oefeningen[o.oefening];
+    laatste.set(o.oefening, { id: o.oefening, naam, eigen: !!eigen, datum: t.datum, sets: o.sets.map(s => ({ kg: s.kg, reps: s.reps })), top: record(o.oefening) });
+  }
+  return [...laatste.values()];
+}
+const lidSchrijf = (id, naam, tekst) => ({ update: { name: `${DOCS}/groepen/${id}/leden/${A.uid}`, fields: { naam: { stringValue: naam }, laatste: { stringValue: tekst } } } });
+
+// Zet je eigen overzicht in de groep, alleen als er iets is veranderd.
+async function deelMetGroep() {
+  if (!G.groep) return;
+  const naam = groepsNaam(), tekst = tekstVan(mijnDeel()), h = hash(G.groep.id + naam + tekst);
+  if (A.gedeeld === h) return;
+  const s = sessie;
+  try {
+    await schrijfOnline([lidSchrijf(G.groep.id, naam, tekst)]);
+    A.gedeeld = h;
+    await bewaarAccount();
+  } catch (e) { if (s !== sessie) throw e; }   // Lukt later vanzelf. Je trainingen zelf staan al online.
+}
+
+// Wat van anderen komt, wordt eerst gecontroleerd.
+function leesLid(d) {
+  const deel = lees(d.fields?.laatste?.stringValue) || {}, lijst = deel.laatste, heel = n => Number.isInteger(n) && n >= 0 && n < 1e8;
+  return {
+    uid: docId(d), naam: String(d.fields?.naam?.stringValue || 'Naamloos').slice(0, 20),
+    laatste: (Array.isArray(lijst) ? lijst : []).filter(x => goedId(x?.id) && typeof x.naam === 'string' && /^\d{4}-\d\d-\d\d$/.test(x.datum)
+      && Array.isArray(x.sets) && x.sets.length && x.sets.length < 50 && x.sets.every(s => goedGetal(s?.kg) && goedGetal(s.reps))
+      && goedGetal(x.top?.kg) && goedGetal(x.top.reps) && /^\d{4}-\d\d-\d\d$/.test(x.top.datum)),
+    weken: Object.fromEntries(Object.entries(deel.weken || {}).filter(([w, x]) => /^\d{4}-\d\d-\d\d$/.test(w) && heel(x?.n) && heel(x.kg) && heel(x.r)).slice(-5)),
+    reeks: heel(deel.reeks) ? deel.reeks : 0
+  };
+}
+async function haalGroep() {
+  if (!G.groep || !A.uid || groepHaalt) return;
+  const id = G.groep.id;
+  groepHaalt = true;
+  try {
+    const leden = [];
+    let volgende = '';
+    do {
+      const d = await db(`/groepen/${id}/leden?pageSize=100${volgende && '&pageToken=' + encodeURIComponent(volgende)}`);
+      leden.push(...(d.documents || []).map(leesLid));
+      volgende = d.nextPageToken || '';
+    } while (volgende);
+    if (G.groep?.id === id) {
+      groepStand = { id, tijd: Date.now(), leden };
+      groepFout = false;
+      opslag.schrijf('groep', groepStand).catch(() => {});
+    }
+  } catch { groepFout = true; }
+  groepHaalt = false;
+  if ((trainMenu === 'groep' || tab === 'groep') && !document.activeElement?.matches('input,textarea,select')) teken();
+}
+
+const dagenTerug = datum => {
+  const n = Math.round((dagVan(dagSleutel(new Date())) - dagVan(datum)) / 864e5);
+  return n < 1 ? 'vandaag' : n < 2 ? 'gisteren' : n < 7 ? n + ' dagen geleden' : kort(datum);
+};
+// Zelfde naam is dezelfde oefening. Anders telt de vaste code van de oefeningen die in de app zitten.
+const zoekBij = (lijst, o) => lijst.find(x => zelfdeNaam(x.naam, o.naam)) || (/^b\d+$/.test(o.id) ? lijst.find(x => x.id === o.id) : undefined);
+
+// Iedereen in de groep die deze oefening deed, de zwaarste set bovenaan.
+function iedereen() {
+  const anderen = (groepStand?.id === G.groep.id ? groepStand.leden : []).filter(l => l.uid !== A.uid);
+  return [{ uid: A.uid, naam: groepsNaam(), ik: true, ...mijnDeel() }, ...anderen];
+}
+function groepBij(o, opRecord) {
+  return iedereen()
+    .map(l => ({ ...l, keer: zoekBij(l.laatste, o) })).filter(l => l.keer)
+    .map(l => ({ ...l, beste: opRecord ? l.keer.top : besteVan(l.keer.sets), dag: opRecord ? l.keer.top.datum : l.keer.datum }))
+    .sort((a, b) => beterDan(a.beste, b.beste) ? -1 : beterDan(b.beste, a.beste) ? 1 : 0);
+}
+const kilo = (kg, eigen) => (eigen ? '+' : '') + getal(kg) + ' kg';
+function setsKort({ sets: L, eigen }) {
+  const gelijk = L.every(s => s.kg === L[0].kg), los = s => eigen && !s.kg ? `${s.reps}` : `${getal(s.kg)} × ${s.reps}`;
+  return gelijk ? L.map(s => s.reps).join(', ') + ' herhalingen' : L.map(los).join(', ');
+}
+
+const groepKnop = () => accountsAan && A.uid && G.groep ? `<button class="groepknop" data-doe="gOpen" aria-label="Zie wat je groep deed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6.2M18 14.5c2.2.8 3.5 2.8 3.5 5.5"/></svg>Groep</button>` : '';
+
+// Het blad dat tijdens een oefening omhoog komt.
+const standLijst = (lijst, opRecord) => `<ol class="stand">${lijst.map((l, i) => `<li class="${l.ik ? 'ik' : ''}"><i>${i + 1}</i><span><b>${l.ik ? 'Jij' : esc(l.naam)}</b><small>${dagenTerug(l.dag)}</small></span>
+      <span class="keer"><strong>${l.keer.eigen && !l.beste.kg ? l.beste.reps + ' keer' : kilo(l.beste.kg, l.keer.eigen)}</strong><small>${opRecord ? (l.keer.eigen && !l.beste.kg ? 'zonder extra gewicht' : `${l.beste.reps} ${l.beste.reps === 1 ? 'herhaling' : 'herhalingen'}`) : setsKort(l.keer)}</small></span></li>`).join('')}</ol>`;
+function groepBlad() {
+  const id = nuOefening().oefening, lijst = groepBij({ id, naam: G.oefeningen[id].naam }), anderen = lijst.some(l => !l.ik);
+  const stand = groepHaalt ? 'Bezig met ophalen...' : groepFout ? (groepStand?.id === G.groep.id ? `Geen verbinding. Stand van ${new Date(groepStand.tijd).toLocaleString('nl-NL', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` : 'Ophalen lukt nu niet.') : '';
+  return `<button class="naast donker" data-doe="gDicht" aria-label="Sluiten"></button><section class="blad" role="dialog" aria-modal="true" aria-labelledby="bladkop">
+    <div class="rij"><span class="mut">${esc(G.groep.naam)}</span><button class="link" id="bladdicht" data-doe="gDicht">Sluiten</button></div>
+    <h2 id="bladkop">${esc(G.oefeningen[id].naam)}</h2>
+    ${standLijst(lijst)}
+    ${anderen || groepHaalt || groepFout ? '' : '<p class="mut">Nog niemand anders in je groep deed deze oefening.</p>'}
+    <p class="mut" role="status">${stand}</p></section>`;
+}
+
+const MATEN = {
+  n: { knop: 'Trainingen', tekst: n => `${n}`, uitleg: 'Aantal trainingen.' },
+  kg: { knop: "Kilo's", tekst: n => `${groot(n)} kg`, uitleg: 'Gewicht keer herhalingen, van alle sets samen. Je eigen lichaamsgewicht telt niet mee.' },
+  r: { knop: 'Records', tekst: n => `${n}`, uitleg: 'Nieuwe records. De eerste keer dat je een oefening doet, telt niet mee.' },
+  reeks: { knop: 'Op rij', tekst: n => `${n} ${n === 1 ? 'week' : 'weken'}`, uitleg: 'Zoveel weken op rij minstens één keer getraind.' }
+};
+const groot = n => Math.round(n).toLocaleString('nl-NL');
+let groepMaat = 'n', groepWeken = 1, groepOefening = null, groepRecord = true;
+
+// De waarde van een lid in deze week, of in de laatste vier weken samen.
+function waardeVan(l, maat) {
+  const nu = new Date();
+  // Een reeks loopt door zolang er vorige week nog getraind is.
+  if (maat === 'reeks') return Object.keys(l.weken).some(w => w >= maandagVan(nu, 1)) ? l.reeks : 0;
+  return Array.from({ length: groepWeken }, (_, i) => l.weken[maandagVan(nu, i)]?.[maat] || 0).reduce((a, b) => a + b, 0);
+}
+function vergelijkBlok() {
+  const alle = iedereen(), m = MATEN[groepMaat], samen = alle.reduce((a, l) => a + waardeVan(l, 'kg'), 0), keer = alle.reduce((a, l) => a + waardeVan(l, 'n'), 0);
+  const lijst = alle.map(l => ({ ...l, w: waardeVan(l, groepMaat) })).sort((a, b) => b.w - a.w), hoogste = Math.max(1, lijst[0].w);
+  const laatst = l => l.laatste.reduce((d, x) => x.datum > d ? x.datum : d, '');
+  return `<div class="pad"><div class="keus" role="group" aria-label="Periode"><button data-doe="gWeken" data-w="1" aria-pressed="${groepWeken === 1}">Deze week</button><button data-doe="gWeken" data-w="4" aria-pressed="${groepWeken === 4}">4 weken</button></div>
+    <div><p class="mut">Totaal getild door de groep</p><p class="groot samen">${groot(samen)} kg</p><p class="mut">Alle sets van iedereen opgeteld, uit ${keer} ${keer === 1 ? 'training' : 'trainingen'}.</p></div>
+    <h2 class="ruim">Ranglijst</h2>
+    <div class="keus vier" role="group" aria-label="Wat wil je vergelijken">${Object.entries(MATEN).map(([k, x]) => `<button data-doe="gMaat" data-w="${k}" aria-pressed="${k === groepMaat}">${x.knop}</button>`).join('')}</div>
+    <ol class="rang">${lijst.map(l => `<li class="${l.ik ? 'ik' : ''}"><div class="rij"><b>${l.ik ? 'Jij' : esc(l.naam)}</b><span>${m.tekst(l.w)}</span></div><div class="staaf"><svg width="${l.w / hoogste * 100}%" height="8" aria-hidden="true"><rect width="100%" height="8" rx="4"/></svg></div><small>${laatst(l) ? `Laatst getraind: ${dagenTerug(laatst(l))}` : 'Nog niet getraind'}</small></li>`).join('')}</ol>
+    <p class="mut klein13">${m.uitleg}${groepMaat === 'reeks' ? '' : groepWeken === 1 ? ' Vanaf maandag.' : ' Deze week en de drie ervoor.'}</p></div>`;
+}
+// Alle oefeningen die iemand in de groep deed. Wat de meeste mensen deden, staat bovenaan.
+function groepsOefeningen() {
+  const uit = [];
+  for (const l of iedereen()) for (const x of l.laatste) {
+    const al = uit.find(u => zelfdeNaam(u.naam, x.naam) || (u.id === x.id && /^b\d+$/.test(x.id)));
+    if (al) al.n++; else uit.push({ id: x.id, naam: x.naam, n: 1 });
+  }
+  return uit.sort((a, b) => b.n - a.n || a.naam.localeCompare(b.naam, 'nl'));
+}
+function oefeningBlok() {
+  const alle = groepsOefeningen();
+  if (!alle.length) return '';
+  const o = alle.find(x => x.id === groepOefening) || alle[0], lijst = groepBij(o, groepRecord);
+  return `<div class="pad"><h2>Per oefening</h2>
+    <select class="veld" id="goefening" aria-label="Kies een oefening">${alle.map(x => `<option value="${esc(x.id)}" ${x === o ? 'selected' : ''}>${esc(x.naam)}${x.n > 1 ? ` (${x.n})` : ''}</option>`).join('')}</select>
+    <div class="keus" role="group" aria-label="Wat wil je zien"><button data-doe="gRecord" aria-pressed="${groepRecord}">Record</button><button data-doe="gLaatst" aria-pressed="${!groepRecord}">Laatste keer</button></div>
+    ${standLijst(lijst, groepRecord)}</div>`;
+}
+
+function groepScherm() {
+  const kop = (klein, groot) => `<div class="top">${klein ? `<p class="mut">${klein}</p>` : ''}<h1>${groot}</h1></div>`;
+  const fout = groepMelding ? `<p role="alert">${esc(groepMelding)}</p>` : '';
+  if (!A.uid || A.verlopen) return `${kop('', 'Train samen')}<div class="pad"><p class="mut">Word lid van een groep en zie tijdens elke oefening wat de anderen de laatste keer deden. Daar heb je een account voor nodig.</p>
+    ${A.uid ? '' : '<button class="go" data-doe="aMaak">Account maken</button>'}<button class="${A.uid ? 'go' : 'alt'}" data-doe="aInlog">Inloggen</button></div>`;
+  if (!G.groep) return `${kop('', 'Train samen')}<div class="pad">
+    <label class="mut">Je naam in de groep<input class="veld" id="gik" maxlength="20" autocomplete="given-name" value="${esc(groepVeld.ik ?? G.naam ?? '')}"></label>${fout}
+    <h2 class="ruim">Lid worden</h2><input class="veld code" id="gcode" aria-label="Code van de groep" placeholder="Code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(groepVeld.code)}">
+    <button class="go" data-doe="gWord" ${groepBezig ? 'disabled' : ''}>${groepBezig ? 'Even geduld...' : 'Lid worden'}</button>
+    <h2 class="ruim">Zelf beginnen</h2><input class="veld" id="gnaam" aria-label="Naam van je groep" placeholder="Naam van je groep" maxlength="30" autocomplete="off" value="${esc(groepVeld.naam)}">
+    <button class="alt" data-doe="gMaak" ${groepBezig ? 'disabled' : ''}>Groep maken</button>
+    <p class="mut">De groep ziet je naam, je totalen per week en per oefening je record en je laatste keer. Je schema's en de rest blijven privé.</p></div>`;
+  return `${kop('Jouw groep', esc(G.groep.naam))}${vergelijkBlok()}${oefeningBlok()}<div class="pad">
+    ${groepFout ? '<p class="mut">Ophalen lukt nu niet. Je ziet de laatst bekende stand.</p>' : ''}
+    <h2 class="ruim">Uitnodigen</h2><p class="groepcode" aria-label="Code van de groep">${toonCode(G.groep.id)}</p>
+    <button class="go" data-doe="gDeel">Uitnodiging delen</button>
+    <button class="alt" data-doe="gVerlaat" ${groepBezig ? 'disabled' : ''}>${zekerVerlaat ? 'Zeker weten? Tik nog een keer' : 'Groep verlaten'}</button></div>`;
+}
+
+// Regelt alles rond maken, lid worden en verlaten: één tegelijk, met een duidelijke melding als het misgaat.
+async function groepKlus(klus) {
+  if (groepBezig) return;
+  groepBezig = true; groepMelding = '';
+  teken();
+  try { await klus(); }
+  catch (e) { groepMelding = e instanceof AccountFout && e.code !== 'PERMISSION_DENIED' ? e.message : 'Dat lukt nu niet. Controleer je internet en probeer het nog eens.'; toast(groepMelding); }
+  groepBezig = false;
+  teken();
+}
+function pakNaam() {
+  const ik = (groepVeld.ik ?? G.naam ?? '').trim().slice(0, 20);
+  if (!ik) throw new AccountFout('Vul eerst je naam in.');
+  return ik;
+}
+async function zetGroep(id, naam, ik, extra = []) {
+  const tekst = tekstVan(mijnDeel());
+  await schrijfOnline([...extra, lidSchrijf(id, ik, tekst)]);
+  G.naam = ik;
+  G.groep = { id, naam };
+  groepVeld = { code: '', naam: '', ik: null };
+  groepStand = null;
+  A.gedeeld = hash(id + ik + tekst);
+  await bewaarAccount();
+  accountNu();
+  haalGroep();
+}
+async function verlaatGroep() {
+  if (!G.groep) return;
+  const { id } = G.groep, leden = (await db(`/groepen/${id}/leden?pageSize=2&mask.fieldPaths=naam`)).documents || [], groep = await db(`/groepen/${id}`).catch(e => { if (e.code !== 'NOT_FOUND') throw e; });
+  const alleen = leden.every(d => docId(d) === A.uid) && groep?.fields.eigenaar.stringValue === A.uid;
+  await schrijfOnline([{ delete: `${DOCS}/groepen/${id}/leden/${A.uid}` }, ...(alleen ? [{ delete: `${DOCS}/groepen/${id}` }] : [])]);
+  delete G.groep;
+  delete A.gedeeld;
+  groepStand = null;
+  opslag.schrijf('groep', null).catch(() => {});
+  await bewaarAccount();
+}
+
+Object.assign(DOE, {
+  gOpen() { trainMenu = 'groep'; haalGroep(); },
+  gDicht() { trainMenu = null; },
+  gWeken(b) { groepWeken = +b.dataset.w; },
+  gMaat(b) { groepMaat = b.dataset.w; },
+  gRecord() { groepRecord = true; },
+  gLaatst() { groepRecord = false; },
+  gWord() {
+    groepKlus(async () => {
+      const ik = pakNaam(), code = groepVeld.code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (code.length !== 8) throw new AccountFout('Een code heeft 8 tekens, bijvoorbeeld ABCD-2345.');
+      const d = await db(`/groepen/${code}`).catch(e => { throw e.code === 'NOT_FOUND' ? new AccountFout('Er is geen groep met deze code.') : e; });
+      const naam = String(d.fields.naam.stringValue).slice(0, 30);
+      await zetGroep(code, naam, ik);
+      toast(`Je zit nu in ${naam}`);
+    });
+    return false;
+  },
+  gMaak() {
+    groepKlus(async () => {
+      const ik = pakNaam(), naam = groepVeld.naam.trim().slice(0, 30), id = nieuweCode();
+      if (!naam) throw new AccountFout('Geef je groep een naam.');
+      await zetGroep(id, naam, ik, [{ update: { name: `${DOCS}/groepen/${id}`, fields: { naam: { stringValue: naam }, eigenaar: { stringValue: A.uid } } }, currentDocument: { exists: false } }]);
+      toast('Je groep staat klaar');
+    });
+    return false;
+  },
+  gVerlaat() {
+    if (!zekerVerlaat) { zekerVerlaat = true; return; }
+    zekerVerlaat = false;
+    groepKlus(async () => { await verlaatGroep(); accountNu(); toast('Je hebt de groep verlaten'); });
+    return false;
+  },
+  gDeel() {
+    const text = `Train mee in mijn groep ${G.groep.naam} op TrainClub. Open ${location.origin + location.pathname} en zet de app op je beginscherm. Maak daar een account en vul bij Groep deze code in: ${toonCode(G.groep.id)}`;
+    if (navigator.share) navigator.share({ text }).catch(() => {});
+    else navigator.clipboard.writeText(text).then(() => toast('Uitnodiging gekopieerd'), () => toast('Kopiëren is niet gelukt'));
+    return false;
+  }
+});
+document.addEventListener('input', e => {
+  const veld = { gik: 'ik', gcode: 'code', gnaam: 'naam' }[e.target.id];
+  if (veld) groepVeld[veld] = e.target.value;
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && trainMenu === 'groep') { trainMenu = null; teken(); } });
+document.addEventListener('change', e => { if (e.target.id === 'goefening') { groepOefening = e.target.value; e.target.blur(); teken(); } });

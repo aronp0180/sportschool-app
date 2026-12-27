@@ -1,0 +1,471 @@
+// Accounts en opslaan per account, via Firebase. De telefoon blijft de hoofdplek.
+// Elke training staat apart online. Schema's, oefeningen en je naam staan samen in "basis".
+const accountsAan = !!(FIREBASE.apiKey && FIREBASE.projectId);
+const INLOG = 'https://identitytoolkit.googleapis.com/v1/accounts', SLEUTELS = 'https://securetoken.googleapis.com/v1/token';
+const DB = 'https://firestore.googleapis.com/v1/', DOCS = `projects/${FIREBASE.projectId}/databases/(default)/documents`;
+
+// A = { uid, email, google, vernieuw, token, tot, verlopen, vanaf, bekend, basis, basisTijd, gedeeld, laatst }
+// bekend en basis onthouden wat er online staat. Zo is te zien wat hier of ergens anders is veranderd.
+let A = {};
+let sessie = 0;                  // Verandert bij in- en uitloggen, zodat oud werk stopt.
+let accStand = 'bezig', accFout = '', accLoopt = false, accNogEens = false, accTimer, accDicht = false;
+let accScherm = null;            // null, 'inlog', 'maak', 'vergeten', 'samen', 'anders' of 'weg'
+let accVeld = { email: '', ww: '' }, accMelding = '', accBezig = false, accNieuw = null, privacyOpen = false;
+let zekerUit = false, zekerLeeg = false, zekerWegG = false;
+
+class AccountFout extends Error {}
+const FOUTEN = {
+  EMAIL_EXISTS: 'Er is al een account met dit e-mailadres. Log in.', INVALID_IDP_RESPONSE: 'Inloggen met Google is niet gelukt. Probeer het nog eens.', MISSING_OR_INVALID_NONCE: 'Inloggen met Google is niet gelukt. Probeer het nog eens.',
+  INVALID_LOGIN_CREDENTIALS: 'E-mailadres of wachtwoord klopt niet.', EMAIL_NOT_FOUND: 'E-mailadres of wachtwoord klopt niet.', INVALID_PASSWORD: 'E-mailadres of wachtwoord klopt niet.',
+  INVALID_EMAIL: 'Dit is geen geldig e-mailadres.', MISSING_EMAIL: 'Vul je e-mailadres in.',
+  WEAK_PASSWORD: 'Kies een langer wachtwoord.', PASSWORD_DOES_NOT_MEET_REQUIREMENTS: 'Kies een sterker wachtwoord.',
+  TOO_MANY_ATTEMPTS_TRY_LATER: 'Te vaak geprobeerd. Wacht even en probeer het opnieuw.', USER_DISABLED: 'Dit account is geblokkeerd.',
+  OPERATION_NOT_ALLOWED: 'Inloggen met e-mail staat nog niet aan in Firebase.'
+};
+
+// Korte vingerafdruk van een tekst, om te zien of er iets is veranderd.
+function hash(t) {
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+  a = Math.imul(a ^ a >>> 16, 2246822507) ^ Math.imul(b ^ b >>> 13, 3266489909);
+  b = Math.imul(b ^ b >>> 16, 2246822507) ^ Math.imul(a ^ a >>> 13, 3266489909);
+  return (b >>> 0).toString(36) + (a >>> 0).toString(36);
+}
+
+async function inlogVraag(actie, inhoud) {
+  const r = await fetch(`${INLOG}:${actie}?key=${FIREBASE.apiKey}`, { method: 'POST', signal: AbortSignal.timeout(30000), headers: { 'Content-Type': 'application/json', 'X-Firebase-Locale': 'nl' }, body: JSON.stringify(inhoud) });
+  const d = await r.json();
+  if (r.ok) return d;
+  const code = String(d.error?.message).split(' ')[0];
+  throw FOUTEN[code] ? new AccountFout(FOUTEN[code]) : new Error(code);
+}
+const tokens = d => ({ token: d.idToken || d.id_token, vernieuw: d.refreshToken || d.refresh_token, tot: Date.now() + (d.expiresIn || d.expires_in) * 1000 });
+
+async function geldigToken() {
+  if (A.token && A.tot > Date.now() + 60000) return A.token;
+  const s = sessie, r = await fetch(`${SLEUTELS}?key=${FIREBASE.apiKey}`, { method: 'POST', signal: AbortSignal.timeout(30000), body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: A.vernieuw }) });
+  const d = await r.json();
+  if (s !== sessie) throw new Error('gestopt');
+  if (!r.ok) {
+    if (/TOKEN_EXPIRED|USER_NOT_FOUND|USER_DISABLED|INVALID_REFRESH_TOKEN/.test(d.error?.message)) { A.verlopen = true; await bewaarAccount(); throw new AccountFout('Log opnieuw in om verder online op te slaan.'); }
+    throw new Error('Token vernieuwen lukt niet');
+  }
+  Object.assign(A, tokens(d));
+  await bewaarAccount();
+  return A.token;
+}
+
+// Vraag aan de database. Geeft het antwoord, of een fout met de naam die Google eraan geeft.
+async function db(pad, inhoud, methode = inhoud ? 'POST' : 'GET') {
+  const s = sessie, token = await geldigToken();
+  const r = await fetch(DB + DOCS + pad, { method: methode, cache: 'no-store', signal: AbortSignal.timeout(30000), headers: { Authorization: 'Bearer ' + token, ...(inhoud ? { 'Content-Type': 'application/json' } : {}) }, body: inhoud && JSON.stringify(inhoud) });
+  const d = await r.json().catch(() => ({}));
+  if (s !== sessie) throw new Error('gestopt');
+  if (r.ok) return d;
+  const code = (Array.isArray(d) ? d[0] : d)?.error?.status || 'HTTP_' + r.status;
+  const fout = code === 'PERMISSION_DENIED' ? new AccountFout('Geen toegang tot de online opslag. Controleer de beveiligingsregels.')
+    : code === 'RESOURCE_EXHAUSTED' ? new AccountFout('De gratis limiet van vandaag is op. Morgen gaat het vanzelf verder.') : new Error(code);
+  fout.code = code;
+  throw fout;
+}
+const schrijfOnline = writes => db(':commit', { writes });
+
+// Bewaart je gegevens en de stand van online in één keer. Anders kan een training ten onrechte als gewist gelden.
+function bewaarAccount() {
+  if (opslagFout) return Promise.reject(new Error('opslag'));
+  const kopie = structuredClone({ gegevens: G, account: A });
+  const klus = wachtrij.then(() => opslag.schrijfAlles(kopie));
+  wachtrij = klus.catch(() => {});
+  return klus;
+}
+
+const basisVan = g => ({ versie: 1, oefeningen: g.oefeningen, schemas: g.schemas, gewicht: g.gewicht, naam: g.naam || undefined, groep: g.groep || undefined });
+const tekstVan = x => JSON.stringify(x);
+
+// Voegt twee versies samen. "oud" is wat er de vorige keer online stond.
+// Is iets alleen hier veranderd, dan telt hier. Is er geen oude versie, dan telt "daar".
+function voegSamen(oud, hier, daar) {
+  const kies = (o, h, d) => h === undefined ? d : d === undefined ? h : !oud || tekstVan(h) === tekstVan(o) ? d : h;
+  const oefeningen = {};
+  for (const id of new Set([...Object.keys(daar.oefeningen), ...Object.keys(hier.oefeningen)])) oefeningen[id] = kies(oud?.oefeningen[id], hier.oefeningen[id], daar.oefeningen[id]);
+  const vind = (g, id) => g?.schemas.find(s => s.id === id), schemas = [];
+  for (const d of daar.schemas) {
+    const h = vind(hier, d.id), o = vind(oud, d.id);
+    if (h) schemas.push(kies(o, h, d));
+    else if (!o || tekstVan(o) !== tekstVan(d)) schemas.push(d);
+  }
+  for (const h of hier.schemas) {
+    const o = vind(oud, h.id);
+    if (!vind(daar, h.id) && (!o || tekstVan(o) !== tekstVan(h))) schemas.push(h);
+  }
+  const los = veld => !oud ? daar[veld] ?? hier[veld] : tekstVan(hier[veld]) === tekstVan(oud[veld]) ? daar[veld] : hier[veld];
+  return { oefeningen, schemas, gewicht: los('gewicht') || [], naam: los('naam'), groep: los('groep') };
+}
+
+// Controleert gegevens die van buiten komen, voordat de app ze gebruikt.
+const goedId = id => /^[\w-]{1,40}$/.test(id), goedGetal = n => typeof n === 'number' && n >= 0 && n < 1000;
+const goedeTraining = t => goedId(t?.id) && typeof t.naam === 'string' && /^\d{4}-\d\d-\d\d$/.test(t.datum) && Array.isArray(t.oefeningen)
+  && t.oefeningen.every(o => goedId(o.oefening) && Array.isArray(o.sets) && o.sets.length && o.sets.every(s => goedGetal(s.kg) && goedGetal(s.reps)));
+const goedeBasis = b => b?.versie === 1 && !!b.oefeningen && Object.entries(b.oefeningen).every(([id, o]) => goedId(id) && typeof o?.naam === 'string' && goedGetal(o.stap))
+  && Array.isArray(b.gewicht) && Array.isArray(b.schemas) && b.schemas.every(s => goedId(s.id) && typeof s.naam === 'string' && Array.isArray(s.items) && s.items.every(i => goedId(i.oefening) && goedGetal(i.sets) && goedGetal(i.reps)));
+const lees = t => { try { return JSON.parse(t); } catch {} };
+
+// Zorgt dat elke training en elk schema een bekende oefening heeft, en dat de trainingen op volgorde staan.
+function maakHeel() {
+  const vul = o => { G.oefeningen[o.oefening] ??= { naam: 'Onbekende oefening', groep: 'Eigen', stap: 2.5, eigen: false }; };
+  G.trainingen.forEach(t => t.oefeningen.forEach(vul));
+  G.schemas.forEach(s => s.items.forEach(vul));
+  G.trainingen.sort((a, b) => a.datum < b.datum ? -1 : a.datum > b.datum ? 1 : 0);
+}
+
+const docId = d => d.name.split('/').pop();
+const docWeg = d => !!d.fields.weg?.booleanValue;
+const docTekst = d => d.fields.json?.stringValue || '';
+// Is dit iets wat dit apparaat nog niet kent?
+function isNieuws(d) {
+  const id = docId(d), weet = A.bekend[id.slice(2)];
+  return id === 'basis' ? docTekst(d) !== A.basis : docWeg(d) ? weet !== undefined : weet !== hash(docTekst(d));
+}
+
+// Verwerkt wat er online is veranderd. Geeft true als er iets te verwerken was.
+function neemWijzigingen(docs) {
+  const nieuws = docs.filter(isNieuws);
+  const basis = nieuws.find(d => docId(d) === 'basis'), daar = basis && lees(docTekst(basis));
+  if (basis && !goedeBasis(daar)) throw new AccountFout("Je online schema's zijn niet leesbaar. Er is niets veranderd.");
+  if (basis) {
+    Object.assign(G, voegSamen(A.basis ? lees(A.basis) : null, basisVan(G), daar));
+    A.basis = docTekst(basis);
+  }
+  for (const d of docs) {
+    // Kijk de volgende keer een minuut terug, zodat er niets tussendoor glipt.
+    const vanaf = new Date(new Date(d.fields.gewijzigd.timestampValue) - 60000).toISOString();
+    if (!(A.vanaf > vanaf)) A.vanaf = vanaf;
+    if (docId(d) === 'basis') A.basisTijd = d.updateTime;
+  }
+  for (const d of nieuws) {
+    if (d === basis) continue;
+    const tid = docId(d).slice(2), i = G.trainingen.findIndex(t => t.id === tid), weet = A.bekend[tid];
+    if (docWeg(d)) {
+      if (i >= 0) G.trainingen.splice(i, 1);
+      delete A.bekend[tid];
+      continue;
+    }
+    const t = lees(docTekst(d));
+    if (!goedeTraining(t) || t.id !== tid) continue;
+    if (i < 0 && weet !== undefined) continue;   // Hier verwijderd, dat gaat zo online.
+    if (i < 0) G.trainingen.push(t);
+    else if (weet === undefined || hash(tekstVan(G.trainingen[i])) === weet) G.trainingen[i] = t;
+    A.bekend[tid] = hash(docTekst(d));
+  }
+  if (nieuws.length) maakHeel();
+  return nieuws.length > 0;
+}
+
+// Wat er hier anders is dan online.
+function verschil() {
+  const basis = tekstVan(basisVan(G)), lijst = [], hier = new Set();
+  if (basis !== A.basis) lijst.push({ id: 'basis', tekst: basis });
+  for (const t of G.trainingen) {
+    const tekst = tekstVan(t), h = hash(tekst);
+    hier.add(t.id);
+    if (A.bekend[t.id] !== h) lijst.push({ id: 't_' + t.id, tid: t.id, tekst, h });
+  }
+  for (const tid of Object.keys(A.bekend)) if (!hier.has(tid)) lijst.push({ id: 't_' + tid, tid, weg: true });
+  return lijst;
+}
+
+async function zetVerschil() {
+  const lijst = verschil();
+  for (let i = 0; i < lijst.length; i += 200) {
+    const deel = lijst.slice(i, i + 200);
+    const antwoord = await schrijfOnline(deel.map(x => ({
+      update: { name: `${DOCS}/gebruikers/${A.uid}/gegevens/${x.id}`, fields: x.weg ? { weg: { booleanValue: true } } : { json: { stringValue: x.tekst } } },
+      updateTransforms: [{ fieldPath: 'gewijzigd', setToServerValue: 'REQUEST_TIME' }],
+      // Is de basis intussen ergens anders veranderd, dan weigert de database en voegt de app eerst samen.
+      ...(x.id === 'basis' ? { currentDocument: A.basisTijd ? { updateTime: A.basisTijd } : { exists: false } } : {})
+    })));
+    deel.forEach((x, j) => {
+      if (x.id === 'basis') { A.basis = x.tekst; A.basisTijd = antwoord.writeResults[j].updateTime; }
+      else if (x.weg) delete A.bekend[x.tid];
+      else A.bekend[x.tid] = x.h;
+    });
+    await bewaarAccount();
+  }
+}
+
+const isDruk = () => scherm.open || scherm.vertel || trainMenu || slaatOp || document.activeElement?.matches('input,textarea,select');
+
+function accountStraks() {
+  if (!A.uid) return;
+  clearTimeout(accTimer);
+  accTimer = setTimeout(() => { if (A.uid && (accStand !== 'goed' || verschil().length)) accountNu(); }, 3000);
+}
+async function accountNu() {
+  clearTimeout(accTimer);
+  if (!A.uid || A.verlopen || accDicht || opslagFout) return;
+  if (accLoopt) { accNogEens = true; return; }
+  accLoopt = true;
+  const s = sessie;
+  try {
+    for (let poging = 0; ; poging++) {
+      if (accStand !== 'goed' || verschil().length) zetAccStand('bezig');
+      const docs = (await db(`/gebruikers/${A.uid}:runQuery`, { structuredQuery: {
+        from: [{ collectionId: 'gegevens' }], orderBy: [{ field: { fieldPath: 'gewijzigd' } }],
+        where: { fieldFilter: { field: { fieldPath: 'gewijzigd' }, op: 'GREATER_THAN', value: { timestampValue: A.vanaf || '1970-01-01T00:00:00Z' } } }
+      } })).filter(x => x.document).map(x => x.document);
+      // Ben je net iets aan het aanpassen, wacht dan met overnemen.
+      if (isDruk() && docs.some(isNieuws)) { zetAccStand('wacht'); accTimer = setTimeout(accountNu, 15000); break; }
+      if (neemWijzigingen(docs)) { await bewaarAccount(); if (s !== sessie) break; if (!isDruk()) teken(); }
+      try { await zetVerschil(); }
+      catch (e) { if (poging < 3 && ['FAILED_PRECONDITION', 'ALREADY_EXISTS', 'ABORTED'].includes(e.code)) continue; throw e; }
+      // Alles staat in je account. De oude opslag op GitHub blijft daar staan, maar wordt niet meer bijgewerkt.
+      if (online.sleutel) { online = {}; botsing = null; await opslag.schrijf('online', {}); }
+      A.laatst = Date.now();
+      await bewaarAccount();
+      zetAccStand('goed');
+      await deelMetGroep();
+      break;
+    }
+  } catch (e) {
+    if (s === sessie) zetAccStand(e instanceof AccountFout ? 'fout' : 'wacht', e instanceof AccountFout ? e.message : '');
+  }
+  accLoopt = false;
+  if (accNogEens) { accNogEens = false; accountStraks(); }
+}
+const accountKijk = () => { if (!document.hidden) accountNu(); };
+
+function zetAccStand(stand, fout = '') {
+  const anders = stand !== accStand || fout !== accFout;
+  accStand = stand; accFout = fout;
+  const el = $('#accstand');
+  if (el) el.textContent = accTekst();
+  if (anders && stand === 'fout' && !G.bezig && !isDruk()) teken();
+}
+function accTekst() {
+  if (A.verlopen) return 'Log opnieuw in om verder online op te slaan.';
+  if (accStand === 'fout') return accFout;
+  if (accStand === 'wacht') return 'Staat op je telefoon. Gaat vanzelf online zodra het lukt.';
+  if (accStand === 'goed') return 'Alles staat online' + (A.laatst ? ', bijgewerkt op ' + new Date(A.laatst).toLocaleString('nl-NL', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '') + '.';
+  return 'Bezig met online opslaan...';
+}
+const accProbleem = () => !!A.uid && (A.verlopen || accStand === 'fout');
+function accountMelding() {
+  if (accProbleem()) return `<div class="pad"><p role="alert">Online opslaan staat stil. ${esc(accTekst())}</p><button class="alt" data-tab="dashboard">Bekijken</button></div>`;
+  return klaar ? `<p class="mut pad" id="accstand">${esc(accTekst())}</p>` : '';
+}
+
+function accountBlok() {
+  if (!A.uid) return `<h2>Account</h2><p class="mut">Met een account staan je trainingen ook online. Je kunt ze dan terughalen op een andere telefoon.</p>
+    <button class="go" data-doe="aMaak">Account maken</button><button class="alt" data-doe="aInlog">Inloggen</button>`;
+  return `<h2>Account</h2><p class="mail">${esc(A.email)}</p><p class="mut" id="accstand">${esc(accTekst())}</p>
+    ${A.verlopen ? '<button class="go" data-doe="aInlog">Opnieuw inloggen</button>' : ''}
+    <button class="alt" data-doe="aUit">${zekerUit ? (zekerUit === 'vuil' ? 'Nog niet alles staat online. Toch uitloggen?' : 'Zeker weten? Tik nog een keer') : 'Uitloggen'}</button>
+    ${zekerUit ? '<p class="mut">Je trainingen gaan van dit apparaat af. Wat online staat, blijft in je account.</p>' : ''}
+    <button class="alt" data-doe="aWeg">Account verwijderen</button>`;
+}
+function kopieBlok() {
+  return `<h2>Kopie</h2><p class="mut">Bewaar af en toe zelf een bestand met al je trainingen, bijvoorbeeld in iCloud Drive of Google Drive.</p>
+    <button class="alt" data-doe="kBewaar">Kopie bewaren</button><label class="alt knop kopie">Kopie terugzetten<input type="file" id="kopie" accept=".json,application/json"></label>`;
+}
+
+const PRIVACY = `<div class="uitleg mut"><p>De app bewaart je e-mailadres, je naam en je trainingen. Dat is nodig om je account te laten werken. Er zijn geen advertenties en je gegevens worden niet verkocht.</p>
+  <p>Alles staat bij Firebase, een dienst van Google. Andere gebruikers kunnen er niet bij. De maker van de app kan er als beheerder technisch wel bij.</p>
+  <p>Word je lid van een groep, dan ziet die groep je naam, je totalen per week en per oefening je record en je laatste keer. Je kunt een groep altijd verlaten.</p>
+  <p>Bij Dashboard kun je een kopie van je gegevens bewaren en je account met alles erin verwijderen.</p></div>`;
+
+const googleKnop = (doe, t) => `<button class="google" type="button" data-doe="${doe}" ${accBezig ? 'disabled' : ''}><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>${accBezig ? 'Even geduld...' : t}</button>`;
+
+function accountScherm() {
+  const kop = (klein, groot) => `<div class="top"><div class="rij"><span class="mut">${klein}</span><button class="link" data-doe="aSluit">Terug</button></div><h1>${groot}</h1></div>`;
+  const fout = accMelding ? `<p role="alert">${esc(accMelding)}</p>` : '';
+  const email = `<label class="mut">E-mailadres<input class="veld" id="aemail" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(accVeld.email)}"></label>`;
+  const ww = nieuw => `<label class="mut">Wachtwoord${nieuw ? ', minstens 8 tekens' : ''}<input class="veld" id="aww" type="password" autocomplete="${nieuw ? 'new' : 'current'}-password" value="${esc(accVeld.ww)}"></label>`;
+  const knop = t => `<button class="go" type="submit" ${accBezig ? 'disabled' : ''}>${accBezig ? 'Even geduld...' : t}</button>`;
+  if (accScherm === 'samen') return `${kop('Bijna klaar', 'Trainingen gevonden')}<div class="pad"><p>Op dit apparaat staan al ${telling(G)}. Wil je die toevoegen aan je account?</p>
+    <button class="go" data-doe="aSamen">Toevoegen</button><button class="alt" data-doe="aLeeg">${zekerLeeg ? 'Zeker weten? Ze worden hier gewist' : 'Niet toevoegen'}</button></div>`;
+  if (accScherm === 'anders') return `${kop('Let op', 'Ander account')}<div class="pad"><p>Op dit apparaat staan nog trainingen van <span class="mail">${esc(A.email)}</span>. Ga je verder, dan verdwijnen die hier. Wat al online stond, blijft in dat account.</p>
+    <button class="alt" data-doe="aLeeg">${zekerLeeg ? 'Zeker weten? Tik nog een keer' : 'Verder met het andere account'}</button></div>`;
+  if (accScherm === 'vergeten') return `${kop('Account', 'Wachtwoord vergeten')}<form class="pad" id="accform" novalidate><p class="mut">Je krijgt een mail met een link om een nieuw wachtwoord te kiezen.</p>${email}${fout}${knop('Stuur de mail')}</form>`;
+  if (accScherm === 'weg') return `${kop('Account', 'Account verwijderen')}<form class="pad" id="accform" novalidate><p>Je account en alles wat online staat, worden gewist. Je verdwijnt ook uit je groep. Dit kun je niet terugdraaien.</p><p class="mut">Wat op dit apparaat staat, blijft hier staan.</p>
+    ${A.google ? `${fout}<p class="mut">Google vraagt je eerst om te bevestigen dat jij het bent. Daarna wordt je account meteen verwijderd.</p>${googleKnop('aGoogleWeg', zekerWegG ? 'Zeker weten? Tik nog een keer' : 'Bevestigen en verwijderen')}` : `${ww()}${fout}${knop('Definitief verwijderen')}`}</form>`;
+  const maak = accScherm === 'maak', google = FIREBASE.googleId ? `${googleKnop('aGoogle', 'Doorgaan met Google')}<p class="mut of">of met e-mail</p>` : '';
+  return `${kop('Account', maak ? 'Account maken' : 'Inloggen')}<form class="pad" id="accform" novalidate>${google}${email}${ww(maak)}${fout}${knop(maak ? 'Account maken' : 'Inloggen')}
+    ${maak ? `<button class="alt" type="button" data-doe="aInlog">Ik heb al een account</button><button class="link links" type="button" data-doe="aPrivacy" aria-expanded="${privacyOpen}">Wat gebeurt er met mijn gegevens?</button>${privacyOpen ? PRIVACY : ''}`
+      : '<button class="alt" type="button" data-doe="aMaak">Account maken</button><button class="link links" type="button" data-doe="aVergeten">Wachtwoord vergeten?</button>'}</form>`;
+}
+
+const heeftIets = () => !!(G.trainingen.length || G.schemas.length || G.bezig);
+
+// Koppelt dit apparaat aan een account en haalt daarna alles op.
+async function koppel(nieuw, leeg) {
+  sessie++;
+  if (leeg) G = nieuweGegevens();
+  delete G.groep;
+  groepStand = null;
+  A = { ...nieuw, bekend: {} };
+  accNieuw = null; accScherm = null; accVeld = { email: '', ww: '' }; accMelding = ''; accStand = 'bezig'; accFout = ''; zekerLeeg = false; klaar = null;
+  await bewaarAccount();
+  toast('Je bent ingelogd');
+  teken();
+  accountNu();
+}
+
+// Bepaalt wat er na het inloggen moet gebeuren. "wat" is 'inlog', 'maak' of 'weg'.
+async function verwerkInlog(nieuw, wat) {
+  if (wat === 'weg') return verwijderAccount(nieuw);
+  if (A.uid === nieuw.uid) {
+    Object.assign(A, nieuw, { verlopen: false });
+    accScherm = null; accVeld = { email: '', ww: '' };
+    await bewaarAccount();
+    toast('Je bent weer ingelogd');
+    accountNu();
+  }
+  else if (A.uid) { accNieuw = nieuw; accScherm = 'anders'; }
+  else if (wat === 'inlog' && heeftIets()) { accNieuw = nieuw; accScherm = 'samen'; }
+  else await koppel(nieuw);
+}
+
+// Inloggen met Google gaat via een gewone doorverwijzing. Een los venster werkt vaak niet vanaf het beginscherm van een iPhone.
+// Google stuurt je terug met een bewijs in het adres. "state" en "nonce" zorgen dat alleen een zelf gestarte inlog telt.
+const terugAdres = () => new URL('./', location.href).href;
+const willekeurig = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, '0')).join('');
+const sha256 = async t => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), b => b.toString(16).padStart(2, '0')).join('');
+
+async function naarGoogle(wat) {
+  if (accBezig) return;
+  accBezig = true; accMelding = '';
+  teken();
+  try {
+    const poging = { state: willekeurig(), nonce: willekeurig(), wat, tijd: Date.now() };
+    await wachtrij;
+    await opslag.schrijf('google', poging);
+    location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
+      client_id: FIREBASE.googleId, redirect_uri: terugAdres(), response_type: 'id_token', scope: 'openid email', hl: 'nl',
+      state: poging.state, nonce: await sha256(poging.nonce), ...(A.uid ? { login_hint: A.email } : { prompt: 'select_account' })
+    }));
+  } catch { accBezig = false; accMelding = 'Dat lukt nu niet. Probeer het nog eens.'; teken(); }
+}
+
+// Verwerkt het antwoord van Google bij het openen van de app.
+async function terugVanGoogle() {
+  const uit = new URLSearchParams(location.hash.slice(1));
+  if (!accountsAan || !uit.has('state') || !(uit.has('id_token') || uit.has('error'))) return;
+  history.replaceState(null, '', location.pathname);   // Het bewijs hoort niet in het adres te blijven staan.
+  const poging = await opslag.lees('google').catch(() => {});
+  await opslag.schrijf('google', null).catch(() => {});
+  naarAccount(poging?.wat === 'weg' && A.uid ? 'weg' : 'inlog');
+  if (!poging || poging.state !== uit.get('state') || Date.now() - poging.tijd > 9e5) {
+    accMelding = 'Deze inlog hoort niet bij dit scherm. Open de app vanaf je beginscherm en probeer het nog eens. Blijft dit gebeuren, gebruik dan e-mail en wachtwoord.';
+    return teken();
+  }
+  if (uit.has('error')) { accMelding = uit.get('error') === 'access_denied' ? '' : 'Inloggen met Google is niet gelukt. Probeer het nog eens.'; return teken(); }
+  accBezig = true;
+  teken();
+  try {
+    const bewijs = uit.get('id_token'), inhoud = lees(atob((bewijs.split('.')[1] || '').replace(/-/g, '+').replace(/_/g, '/')));
+    if (inhoud?.nonce !== await sha256(poging.nonce)) throw new AccountFout(FOUTEN.MISSING_OR_INVALID_NONCE);
+    const d = await inlogVraag('signInWithIdp', { postBody: new URLSearchParams({ id_token: bewijs, providerId: 'google.com', nonce: poging.nonce }).toString(), requestUri: terugAdres(), returnSecureToken: true, returnIdpCredential: true });
+    if (!d.idToken) throw new AccountFout('Er is al een account met dit e-mailadres. Log in met je wachtwoord.');
+    await verwerkInlog({ uid: d.localId, email: d.email, google: true, ...tokens(d) }, poging.wat === 'maak' && !d.isNewUser ? 'inlog' : poging.wat);
+  } catch (e) { accMelding = e instanceof AccountFout ? e.message : 'Dat lukt nu niet. Controleer je internet en probeer het nog eens.'; }
+  accBezig = false;
+  teken();
+}
+
+async function accountVerstuur() {
+  if (accBezig) return;
+  const wat = accScherm, email = (wat === 'weg' ? A.email : accVeld.email).trim(), ww = accVeld.ww;
+  accMelding = !/^\S+@\S+\.\S+$/.test(email) ? 'Vul je e-mailadres in.' : wat !== 'vergeten' && !ww ? 'Vul je wachtwoord in.' : wat === 'maak' && ww.length < 8 ? 'Kies een wachtwoord van minstens 8 tekens.' : opslagFout ? 'Opslaan lukt niet op dit apparaat.' : '';
+  if (accMelding) return teken();
+  accBezig = true;
+  teken();
+  try {
+    if (wat === 'vergeten') {
+      try { await inlogVraag('sendOobCode', { requestType: 'PASSWORD_RESET', email }); }
+      catch (e) { if (e.message !== FOUTEN.EMAIL_NOT_FOUND) throw e; }
+      accScherm = 'inlog';
+      toast('Bestaat het account, dan krijg je nu een mail');
+    } else {
+      const d = await inlogVraag(wat === 'maak' ? 'signUp' : 'signInWithPassword', { email, password: ww, returnSecureToken: true });
+      await verwerkInlog({ uid: d.localId, email: d.email, google: false, ...tokens(d) }, wat);
+    }
+  } catch (e) { accMelding = e instanceof AccountFout ? e.message : 'Dat lukt nu niet. Controleer je internet en probeer het nog eens.'; }
+  accBezig = false;
+  teken();
+}
+
+async function verwijderAccount(nieuw) {
+  if (nieuw.uid !== A.uid) throw new AccountFout('Dit is een ander account.');
+  accDicht = true;
+  try {
+    while (accLoopt) await new Promise(ok => setTimeout(ok, 100));
+    Object.assign(A, nieuw, { verlopen: false });
+    await verlaatGroep();
+    for (;;) {
+      const d = await db(`/gebruikers/${A.uid}/gegevens?pageSize=300&mask.fieldPaths=weg`);
+      if (!d.documents?.length) break;
+      await schrijfOnline(d.documents.map(x => ({ delete: x.name })));
+    }
+    // Lukt de laatste stap niet, dan zet de app alles later weer online.
+    A = { uid: A.uid, email: A.email, token: A.token, vernieuw: A.vernieuw, tot: A.tot, bekend: {} };
+    await bewaarAccount();
+    await inlogVraag('delete', { idToken: A.token });
+    sessie++;
+    A = {}; accScherm = null; accVeld = { email: '', ww: '' };
+    await bewaarAccount();
+    toast('Je account is verwijderd');
+  } finally { accDicht = false; }
+}
+
+// Zet een bewaard bestand terug. Wat er al staat, blijft staan. Alleen wat ontbreekt, komt erbij.
+async function zetKopieTerug(bestand) {
+  const g = lees(await bestand.text())?.gegevens;
+  if (!g || !goedeBasis(g) || !Array.isArray(g.trainingen) || !g.trainingen.every(goedeTraining)) return toast('Dit is geen kopie van deze app');
+  const erbij = g.trainingen.filter(t => !G.trainingen.some(x => x.id === t.id)), groep = G.groep;
+  Object.assign(G, voegSamen(null, basisVan(g), basisVan(G)), { groep });
+  G.trainingen.push(...erbij);
+  maakHeel();
+  if (await bewaarGegevens()) toast(erbij.length ? `${erbij.length} ${erbij.length === 1 ? 'training' : 'trainingen'} teruggezet` : 'Alle trainingen stonden er al');
+  teken();
+}
+
+const naarAccount = welk => { accScherm = welk; accMelding = ''; privacyOpen = false; tab = 'dashboard'; };
+Object.assign(DOE, {
+  aMaak() { naarAccount('maak'); },
+  aInlog() { if (A.uid) accVeld.email = A.email; naarAccount('inlog'); },
+  aVergeten() { naarAccount('vergeten'); },
+  aGoogle() { naarGoogle(accScherm === 'maak' ? 'maak' : 'inlog'); return false; },
+  aGoogleWeg() { if (!zekerWegG) { zekerWegG = true; return; } naarGoogle('weg'); return false; },
+  aPrivacy() { privacyOpen = !privacyOpen; },
+  aSluit() { accScherm = accScherm === 'vergeten' ? 'inlog' : null; accNieuw = null; accMelding = ''; accVeld.ww = ''; zekerLeeg = false; },
+  aSamen() { koppel(accNieuw); return false; },
+  aLeeg() { if (!zekerLeeg) { zekerLeeg = true; return; } koppel(accNieuw, true); return false; },
+  aWeg() { accVeld.ww = ''; naarAccount('weg'); },
+  aUit() {
+    const vuil = G.bezig || verschil().length ? 'vuil' : 'schoon';
+    if (zekerUit !== vuil) { zekerUit = vuil; if (vuil === 'vuil') accountNu(); return; }
+    sessie++;
+    G = nieuweGegevens(); A = {}; groepStand = null; zekerUit = false; klaar = null;
+    bewaarAccount().then(() => toast('Je bent uitgelogd'), () => toast('Opslaan is niet gelukt'));
+    teken();
+    return false;
+  },
+  kBewaar() {
+    const naam = `trainclub-${dagSleutel(new Date())}.json`, bestand = new File([onlineTekst()], naam, { type: 'application/json' });
+    if (/iPhone|iPad|Android/.test(navigator.userAgent) && navigator.canShare?.({ files: [bestand] })) navigator.share({ files: [bestand] }).catch(e => { if (e.name !== 'AbortError') toast('Bewaren is niet gelukt'); });
+    else {
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(bestand), download: naam });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    }
+    return false;
+  }
+});
+
+document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'accform') accountVerstuur(); });
+document.addEventListener('input', e => { if (e.target.id === 'aemail') accVeld.email = e.target.value; if (e.target.id === 'aww') accVeld.ww = e.target.value; });
+document.addEventListener('change', e => { if (e.target.id === 'kopie' && e.target.files[0]) zetKopieTerug(e.target.files[0]); });
+addEventListener('online', accountKijk);
+// Terug met de terugknop vanaf Google: maak de knoppen weer bruikbaar.
+addEventListener('pageshow', e => { if (e.persisted && accScherm) { accBezig = false; teken(); } });
+document.addEventListener('visibilitychange', () => document.hidden ? accountStraks() : accountKijk());

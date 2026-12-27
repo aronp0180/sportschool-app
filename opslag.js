@@ -17,11 +17,13 @@ const opslag = {
       v.onerror = () => fout(v.error);
     });
   },
-  async schrijf(naam, waarde) {
+  schrijf(naam, waarde) { return this.schrijfAlles({ [naam]: waarde }); },
+  // Schrijft alles in één keer: het lukt helemaal of helemaal niet.
+  async schrijfAlles(alles) {
     const db = await this.open();
     return new Promise((ok, fout) => {
       const t = db.transaction('gegevens', 'readwrite');
-      t.objectStore('gegevens').put(waarde, naam);
+      for (const [naam, waarde] of Object.entries(alles)) t.objectStore('gegevens').put(waarde, naam);
       t.oncomplete = () => ok();
       t.onerror = t.onabort = () => fout(t.error);
     });

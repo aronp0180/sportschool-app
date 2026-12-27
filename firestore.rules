@@ -1,0 +1,33 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Iedereen kan alleen bij de eigen trainingen en schema's.
+    match /gebruikers/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Een groep vind je alleen met de code. Een lijst van groepen opvragen kan niet.
+    match /groepen/{groep} {
+      allow get: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['naam', 'eigenaar'])
+        && request.resource.data.eigenaar == request.auth.uid
+        && request.resource.data.naam is string
+        && request.resource.data.naam.size() > 0 && request.resource.data.naam.size() <= 30;
+      allow delete: if request.auth != null && resource.data.eigenaar == request.auth.uid;
+
+      // Alleen leden zien wat de groep deelt. Je kunt alleen je eigen overzicht maken, aanpassen en weghalen.
+      match /leden/{uid} {
+        allow read: if request.auth != null
+          && exists(/databases/$(database)/documents/groepen/$(groep)/leden/$(request.auth.uid));
+        allow create, update: if request.auth != null && request.auth.uid == uid
+          && existsAfter(/databases/$(database)/documents/groepen/$(groep))
+          && request.resource.data.keys().hasOnly(['naam', 'laatste'])
+          && request.resource.data.naam is string
+          && request.resource.data.naam.size() > 0 && request.resource.data.naam.size() <= 20
+          && request.resource.data.laatste is string && request.resource.data.laatste.size() <= 200000;
+        allow delete: if request.auth != null && request.auth.uid == uid;
+      }
+    }
+  }
+}
