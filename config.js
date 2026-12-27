@@ -1,3 +1,4 @@
 // Gegevens van het Firebase-project. Deze zijn niet geheim: de beveiligingsregels beschermen de gegevens.
 // Zolang dit leeg is, werkt de app zonder accounts en groepen.
-const FIREBASE = { apiKey: '', projectId: '' };
+// googleId is de Web client ID voor inloggen met Google. Is die leeg, dan is er alleen e-mail en wachtwoord.
+const FIREBASE = { apiKey: '', projectId: '', googleId: '' };

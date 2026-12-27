@@ -67,6 +67,7 @@ document.addEventListener('click', e => {
   if (b.dataset.doe !== 'aUit') zekerUit = false;
   if (b.dataset.doe !== 'aLeeg') zekerLeeg = false;
   if (b.dataset.doe !== 'gVerlaat') zekerVerlaat = false;
+  if (b.dataset.doe !== 'aGoogleWeg') zekerWegG = false;
   if (b.id === 'vernieuw' || b.id === 'ververs') vernieuw();
   else if (b.dataset.tab) {
     klaar = null; trainMenu = null; groepMelding = '';
@@ -101,6 +102,7 @@ document.addEventListener('change', e => {
   } catch { opslagFout = true; }
   teken();
   onlineKijk();
+  await terugVanGoogle();
   accountKijk();
   document.fonts?.ready.then(pasMaten);
   // Vraag de telefoon om de gegevens niet zelf op te ruimen.
