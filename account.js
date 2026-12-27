@@ -451,7 +451,7 @@ Object.assign(DOE, {
     return false;
   },
   kBewaar() {
-    const naam = `trainingen-${dagSleutel(new Date())}.json`, bestand = new File([onlineTekst()], naam, { type: 'application/json' });
+    const naam = `trainclub-${dagSleutel(new Date())}.json`, bestand = new File([onlineTekst()], naam, { type: 'application/json' });
     if (/iPhone|iPad|Android/.test(navigator.userAgent) && navigator.canShare?.({ files: [bestand] })) navigator.share({ files: [bestand] }).catch(e => { if (e.name !== 'AbortError') toast('Bewaren is niet gelukt'); });
     else {
       const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(bestand), download: naam });

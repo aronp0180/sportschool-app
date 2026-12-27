@@ -193,7 +193,7 @@ Object.assign(DOE, {
     return false;
   },
   gDeel() {
-    const text = `Train mee in mijn groep ${G.groep.naam}. Open ${location.origin + location.pathname} en zet de app op je beginscherm. Maak daar een account en vul bij Groep deze code in: ${toonCode(G.groep.id)}`;
+    const text = `Train mee in mijn groep ${G.groep.naam} op TrainClub. Open ${location.origin + location.pathname} en zet de app op je beginscherm. Maak daar een account en vul bij Groep deze code in: ${toonCode(G.groep.id)}`;
     if (navigator.share) navigator.share({ text }).catch(() => {});
     else navigator.clipboard.writeText(text).then(() => toast('Uitnodiging gekopieerd'), () => toast('Kopiëren is niet gelukt'));
     return false;
