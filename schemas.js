@@ -6,19 +6,21 @@ const nieuwId = () => Date.now().toString(36) + Math.random().toString(36).slice
 const grens = (n, min, max) => Math.min(max, Math.max(min, n));
 const hoofdletter = t => t.charAt(0).toUpperCase() + t.slice(1);
 
+// Een vaste oefening komt pas in je gegevens als je hem kiest. De eerste 26 zitten er vanaf het begin in.
 // Stap = hoeveel kilo er per tik bij komt. Eigen = oefening met je eigen gewicht.
-const BASIS = [
-  ['Bankdrukken', 'Borst', 2.5], ['Incline press dumbbells', 'Borst', 2], ['Fly machine', 'Borst', 1], ['Dips', 'Borst', 2.5, true],
-  ['Overhead push', 'Armen', 1], ['Triceps pushdown', 'Armen', 1], ['Bicep curl', 'Armen', 1], ['Hammer curl', 'Armen', 1], ['Stang biceps', 'Armen', 2.5],
-  ['Pull-ups', 'Rug', 2.5, true], ['Dumbbell row single arm', 'Rug', 2], ['Small grip pulldown', 'Rug', 2.5], ['Straight arm pulldown', 'Rug', 2.5],
-  ['Lat pulldown', 'Rug', 2.5], ['Roeien met stang', 'Rug', 2.5], ['Deadlift', 'Rug', 2.5],
-  ['Shoulder press', 'Schouders', 2], ['Side raise', 'Schouders', 1], ['Front raise', 'Schouders', 1], ['Reverse fly', 'Schouders', 1],
-  ['Squat', 'Benen', 2.5], ['Lunges', 'Benen', 2], ['Leg press', 'Benen', 5], ['Leg extension', 'Benen', 2.5], ['Leg curl', 'Benen', 2.5], ['Kuiten heffen', 'Benen', 5]
-];
+const VAST = new Map(OEFENINGEN.map(o => [o.id, o]));
+function neemOefening(id) {
+  const { naam, groep, stap, eigen } = VAST.get(id) || {};
+  if (naam) G.oefeningen[id] ??= { naam, groep, stap, eigen };
+  return id;
+}
 
 function nieuweGegevens() {
   const g = { versie: 1, oefeningen: {}, schemas: [], trainingen: [], gewicht: [] };
-  BASIS.forEach(([naam, groep, stap, eigen], i) => g.oefeningen['b' + i] = { naam, groep, stap, eigen: !!eigen });
+  for (let i = 0; i < 26; i++) {
+    const { naam, groep, stap, eigen } = VAST.get('b' + i);
+    g.oefeningen['b' + i] = { naam, groep, stap, eigen };
+  }
   return g;
 }
 
@@ -34,14 +36,21 @@ function bewaarGegevens() {
   return wachtrij;
 }
 
+// Vergelijkt namen zonder op accenten, hoofdletters, streepjes of spaties te letten.
+const kaal = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const zelfdeNaam = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase() || (!!kaal(a) && kaal(a) === kaal(b));
+// Je eigen oefeningen gaan voor, daarna de vaste die je nog niet hebt.
 function zoekOefening(naam) {
-  return Object.keys(G.oefeningen).find(id => G.oefeningen[id].naam.toLowerCase() === naam.toLowerCase());
+  return Object.keys(G.oefeningen).find(id => zelfdeNaam(G.oefeningen[id].naam, naam))
+    || OEFENINGEN.find(o => !G.oefeningen[o.id] && zelfdeNaam(o.naam, naam))?.id;
 }
 function maakOefening(naam) {
   const id = nieuwId();
   G.oefeningen[id] = { naam, groep: 'Eigen', stap: 2.5, eigen: /pull-?\s?ups?|chin-?\s?ups?|push-?\s?ups?|optrek|opdruk|\bdips?\b/i.test(naam) };
   return id;
 }
+
+const pakOefening = naam => { const id = zoekOefening(naam); return id ? neemOefening(id) : maakOefening(naam); };
 
 // Herhalingen 0 betekent: zoveel als je kunt.
 const reps = n => n || 'max';
@@ -110,10 +119,25 @@ function bewerkScherm(s) {
     <button class="alt" data-doe="verwijder">${scherm.zeker ? 'Zeker weten? Tik nog een keer' : 'Training verwijderen'}</button></div>`;
 }
 
+// Bij zoeken maakt het ook niet uit of je iets aan elkaar schrijft of een s achter een woord zet.
+const metAaneen = t => kaal(t) + ' ' + t.split(',').map(x => kaal(x).replaceAll(' ', '')).join(' ');
+const zoekwoorden = t => kaal(t).split(' ').filter(Boolean).map(w => w.length > 3 ? w.replace(/s$/, '') : w);
+
+// Alles wat je kunt kiezen: eerst wat je al gebruikt, dan de rest per spiergroep.
+function keuzes(s) {
+  const gebruikt = new Set([...G.schemas.flatMap(x => x.items), ...G.trainingen.flatMap(t => t.oefeningen)].map(x => x.oefening));
+  const namen = new Set(Object.values(G.oefeningen).map(o => kaal(o.naam)));
+  const vast = OEFENINGEN.filter(o => G.oefeningen[o.id] || !namen.has(kaal(o.naam))).map(o => ({ ...o, ...G.oefeningen[o.id] }));
+  const zelf = Object.entries(G.oefeningen).filter(([id]) => !VAST.has(id)).map(([id, o]) => ({ id, zoek: '', ...o }));
+  const alle = [...zelf, ...vast].filter(o => !s.items.some(i => i.oefening === o.id));
+  return [...alle.filter(o => gebruikt.has(o.id)).map(o => ({ ...o, kop: 'Gebruik je al' })), ...alle.filter(o => !gebruikt.has(o.id)).map(o => ({ ...o, kop: o.groep }))];
+}
 function kiesLijst(s, voeg = 'voegtoe', eigen = 'eigen') {
-  const q = scherm.zoek.trim().toLowerCase();
-  const lijst = Object.entries(G.oefeningen).filter(([id, o]) => (o.naam + ' ' + o.groep).toLowerCase().includes(q) && !s.items.some(i => i.oefening === id));
-  return lijst.map(([id, o]) => `<button class="item rij keuze" data-doe="${voeg}" data-w="${id}"><span>${esc(o.naam)}</span><span class="mut">${esc(o.groep)}</span></button>`).join('')
+  const q = scherm.zoek.trim(), woorden = zoekwoorden(q), alle = keuzes(s);
+  const raak = tekst => { const t = metAaneen(tekst); return woorden.every(w => t.includes(w)); };
+  // Bij zoeken staat een treffer in de naam boven een treffer in de extra zoekwoorden.
+  const inNaam = alle.filter(o => raak(o.naam)), elders = woorden.length ? alle.filter(o => !inNaam.includes(o) && raak(`${o.naam},${o.groep},${o.zoek}`)) : [];
+  return [...inNaam, ...elders].map((o, i, L) => `${!woorden.length && o.kop !== L[i - 1]?.kop ? `<h2 class="kop">${esc(o.kop)}</h2>` : ''}<button class="item rij keuze" data-doe="${voeg}" data-w="${o.id}"><span>${esc(o.naam)}</span><span class="mut">${esc(o.groep)}</span></button>`).join('')
     + (q && !zoekOefening(q) ? `<button class="go onder" data-doe="${eigen}">Voeg "${esc(scherm.zoek.trim())}" toe</button>` : '');
 }
 function kiesScherm(s) {
@@ -136,7 +160,7 @@ const DOE = {
   kopieer() { navigator.clipboard.writeText(OPDRACHT).then(() => toast('Gekopieerd. Plak het in de Claude-app'), () => toast('Kopiëren is niet gelukt')); return false; },
   gebruik() {
     for (const t of scherm.voorstel) {
-      const items = t.items.map(i => ({ oefening: zoekOefening(i.naam) || maakOefening(i.naam), sets: i.sets, reps: i.reps, ...(i.kg === undefined ? {} : { kg: i.kg }) }));
+      const items = t.items.map(i => ({ oefening: pakOefening(i.naam), sets: i.sets, reps: i.reps, ...(i.kg === undefined ? {} : { kg: i.kg }) }));
       const oud = G.schemas.find(x => x.naam.toLowerCase() === t.naam.toLowerCase());
       if (oud) oud.items = items; else G.schemas.push({ id: nieuwId(), naam: t.naam, items });
     }
@@ -145,7 +169,7 @@ const DOE = {
   },
   kies() { scherm.kiezen = true; scherm.zoek = ''; },
   kiesterug() { scherm.kiezen = false; },
-  voegtoe(b) { huidig().items.push({ oefening: b.dataset.w, sets: 3, reps: 10 }); scherm.kiezen = false; },
+  voegtoe(b) { huidig().items.push({ oefening: neemOefening(b.dataset.w), sets: 3, reps: 10 }); scherm.kiezen = false; },
   eigen() { huidig().items.push({ oefening: maakOefening(hoofdletter(scherm.zoek.trim()).slice(0, 40)), sets: 3, reps: 10 }); scherm.kiezen = false; },
   tel(b) { const it = huidig().items[b.dataset.w], v = b.dataset.v; it[v] = grens(it[v] + +b.dataset.d, v === 'sets' ? 1 : 0, v === 'sets' ? 10 : 50); },
   omhoog(b) { const L = huidig().items, i = +b.dataset.w; L.splice(i - 1, 0, L.splice(i, 1)[0]); },

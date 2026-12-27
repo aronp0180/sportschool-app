@@ -43,7 +43,7 @@ textarea.veld{padding:14px 16px;line-height:1.5;resize:none}
 .teller{display:flex;align-items:center;justify-content:center;gap:2px}.teller b{width:32px;text-align:center;font-weight:500;font-variant-numeric:tabular-nums}
 .teller button{width:44px;background:var(--soft);border-radius:50%;font-size:20px;padding:0}.teller button:disabled{opacity:.3}
 .veld.kg{min-height:44px;padding:0 4px;text-align:center}
-.keuze{width:100%;text-align:left;border-radius:0;min-height:56px}.onder{margin-top:16px}
+.keuze{width:100%;text-align:left;border-radius:0;min-height:56px}.onder{margin-top:16px}.kop{margin-top:28px}
 .mut b{font-weight:500;color:var(--ink)}.onder8{margin-top:8px}
 .lees{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .beter{--c:#2fd67b}.gelijk{--c:#ffe23d}.lager{--c:#ff2f55}.uitslag{color:var(--c);white-space:nowrap}

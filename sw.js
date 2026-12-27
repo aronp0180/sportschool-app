@@ -1,6 +1,6 @@
 // Zorgt dat de app zonder bereik werkt. Verhoog VERSIE bij elke wijziging.
-const VERSIE = 'trainingslog-17';
-const BESTANDEN = ['./', 'index.html', 'app.css', 'config.js', 'opslag.js', 'schemas.js', 'trainen.js', 'online.js', 'account.js', 'groep.js', 'dashboard.js', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
+const VERSIE = 'trainingslog-19';
+const BESTANDEN = ['./', 'index.html', 'app.css', 'config.js', 'opslag.js', 'oefeningen.js', 'schemas.js', 'trainen.js', 'online.js', 'account.js', 'groep.js', 'dashboard.js', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
   'anton-latin-400-normal.woff2', 'geist-latin-400-normal.woff2', 'geist-latin-500-normal.woff2', 'geist-latin-600-normal.woff2', 'geist-latin-800-normal.woff2'];
 
 self.addEventListener('install', e => e.waitUntil(
