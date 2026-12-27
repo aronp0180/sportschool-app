@@ -76,7 +76,7 @@ function reeksScherm() {
   const id = reeksId(), r = reeksVan(id), keuzes = SOORTEN[r.soort][1].map(String), standaard = leesReeks(standaardReeks(id));
   const zelf = !keuzes.includes(r.w);
   return `<div class="top"><div class="rij"><span class="mut">${esc(G.oefeningen[id].naam)}</span><button class="link" data-doe="tReeksKlaar">Terug</button></div><h1>Gewichtenreeks</h1></div>
-    <div class="pad"><div class="keus vier">${Object.entries(SOORTEN).map(([k, [naam]]) => `<button data-doe="tSoort" data-w="${k}" aria-pressed="${k === r.soort}">${naam}</button>`).join('')}</div>
+    <div class="pad"><div class="keus soorten">${Object.entries(SOORTEN).map(([k, [naam]]) => `<button data-doe="tSoort" data-w="${k}" aria-pressed="${k === r.soort}">${naam}</button>`).join('')}</div>
       <p class="mut">Stappen in kilo's</p>
       <div class="stappen">${keuzes.map(w => `<button data-doe="tReeksKies" data-w="${w}" aria-pressed="${w === r.w}">${VASTE_REEKSEN[w]?.[0] ?? getal(+w)}</button>`).join('')}</div>
       <label class="mut">Staat jouw stap er niet bij? Typ één stap, of de getallen op het apparaat<input class="veld" id="eigenreeks" autocomplete="off" autocorrect="off" enterkeyhint="done" placeholder="3 of 2, 4, 8, 9" value="${esc(reeksTekst || (zelf ? r.w.split(';').map(x => getal(+x)).join(', ') : ''))}"></label>
