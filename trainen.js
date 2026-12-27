@@ -57,6 +57,7 @@ function maakOnderdeel(id, doel, kg) {
 }
 // Alleen voor deze training: het vaste schema verandert niet.
 function voegToeAanTraining(id) {
+  neemOefening(id);
   const t = G.bezig, vast = G.schemas.flatMap(s => s.items).find(i => i.oefening === id), nieuw = maakOnderdeel(id, { sets: vast?.sets ?? 3, reps: vast?.reps ?? 10 }, vast?.kg);
   const plek = t.afronden ? t.items.length : t.nu + 1, meteen = t.afronden || !moetNog(nuOefening());
   t.items.splice(plek, 0, nieuw);
