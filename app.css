@@ -164,3 +164,5 @@ nav[hidden]{display:none}
 @media(max-height:620px){.welkom svg:not(button svg){width:84px;margin-bottom:14px}.welkom h1{font-size:48px}}
 .wie{overflow-wrap:anywhere}
 .hoog{align-items:flex-start}.rond{flex:none;width:46px;height:46px;padding:0;border-radius:50%;background:var(--soft);display:grid;place-items:center}.rond svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
+.wissel{padding-bottom:0}
+.blad .keus{margin:12px 0 18px;background:#000}
