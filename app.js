@@ -15,7 +15,7 @@ const schermen = {
 
 let vorigScherm = '';
 function teken() {
-  const nu = [tab, scherm.open, scherm.kiezen, scherm.vertel, !!scherm.voorstel, G.bezig?.nu, G.bezig?.afronden, trainMenu === 'kies', !!klaar, instellen, !!botsing].join(), hoogte = $('#main').scrollTop;
+  const nu = [tab, scherm.open, scherm.kiezen, scherm.vertel, !!scherm.voorstel, G.bezig?.nu, G.bezig?.afronden, trainMenu === 'kies', trainMenu === 'reeks', !!klaar, instellen, !!botsing].join(), hoogte = $('#main').scrollTop;
   $('#main').innerHTML = schermen[tab]();
   $('#nieuw').innerHTML = nieuwBalk();
   $('#nav').innerHTML = [['trainen', 'Trainen', 'M3 12h18M7 7v10M17 7v10M4 9.5v5M20 9.5v5'], ['schemas', "Schema's", 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01'], ['dashboard', 'Dashboard', 'M4 19V11M10 19V5M16 19v-6M21 19H3']]

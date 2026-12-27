@@ -107,3 +107,5 @@ h1{font-size:46px;line-height:1.1}h2{font-size:25px;line-height:1.15}
 .menu button{display:block;width:100%;min-height:56px;padding:0 20px;text-align:left;font-weight:500;border-radius:0}.menu button+button{border-top:1px solid #3a3a40}.menu button:active{background:#34343a}
 .balk .over i{background:none;border-top:4px dotted #6a6a72}
 .naast{position:fixed;inset:0;z-index:1;width:100%;border-radius:0}
+.soorten{gap:4px}.soorten button{min-height:52px;padding:0 8px}
+.stappen{display:flex;flex-wrap:wrap;gap:8px}.stappen button{min-width:60px;min-height:52px;padding:0 16px;border-radius:26px;background:var(--soft);font-weight:600;font-variant-numeric:tabular-nums}.stappen button[aria-pressed=true]{background:var(--ink);color:var(--on)}
