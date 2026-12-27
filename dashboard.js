@@ -1,4 +1,4 @@
-// Scherm "Dashboard": trainingen per week, grafiek, records, geschiedenis en instellingen.
+// Scherm "Dashboard": trainingen per week, grafiek, records en geschiedenis.
 let gekozen = null, opHerhalingen = false, toonTabel = false, toonAantal = 10, openTraining = null, zekerVerwijder = null;
 
 const kort = datum => dagVan(datum).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', ...(datum.slice(0, 4) === String(new Date().getFullYear()) ? {} : { year: 'numeric' }) });
@@ -63,7 +63,7 @@ function weekBlok() {
     return { label: +van.slice(8) + '/' + +van.slice(5, 7), n: G.trainingen.filter(t => t.datum >= van && t.datum < tot).length };
   });
   const hoogste = Math.max(3, ...weken.map(w => w.n)), n = weken[7].n;
-  return `<div class="top"><h1>${n} ${n === 1 ? 'training' : 'trainingen'} deze week</h1>
+  return `<div class="top"><div class="rij hoog"><h1>${n} ${n === 1 ? 'training' : 'trainingen'} deze week</h1>${accountKnop()}</div>
     <div class="weken" role="img" aria-label="Trainingen per week: ${weken.map(w => `week van ${w.label}: ${w.n}`).join(', ')}">${weken.map((w, i) => { const h = Math.round(w.n / hoogste * 66); return `<div class="${i === 7 ? 'nu' : ''}"><b>${w.n}</b><svg width="10" height="${h}"><rect width="10" height="${h + 4}" rx="4"/></svg><span>${w.label}</span></div>`; }).join('')}</div>
     <p class="mut klein13">Per week, met de maandag eronder</p></div>`;
 }
@@ -101,17 +101,7 @@ function geschiedenisBlok() {
 }
 
 function dashboardScherm() {
-  if (accScherm) return accountScherm();
-  if (instellen) return instelScherm();
-  // Zonder Firebase, of zolang de oude opslag op GitHub nog in gebruik is, blijft dat blok staan.
-  const metGithub = !A.uid && (!accountsAan || online.sleutel);
-  const dringend = metGithub && (botsing || onlineStand === 'fout'), accDringend = accProbleem();
-  return `${weekBlok()}${opslagFout ? '<p class="pad" role="alert">Opslaan lukt niet op dit apparaat.</p>' : ''}${dringend ? `<div class="pad">${onlineBlok()}</div>` : ''}${accDringend ? `<div class="pad">${accountBlok()}</div>` : ''}
-    ${grafiekBlok()}${recordBlok()}${geschiedenisBlok()}
-    <div class="pad">${accountsAan && !accDringend ? accountBlok() : ''}${metGithub && !dringend ? onlineBlok() : ''}
-      <label class="mut">Je naam, voor de begroeting<input class="veld" id="ikben" value="${esc(G.naam || '')}" maxlength="20" autocomplete="given-name"></label>
-      ${kopieBlok()}${wisBlok()}
-      <h2>App</h2><button class="alt" id="ververs">App vernieuwen</button></div>`;
+  return `${weekBlok()}${opslagFout ? '<p class="pad" role="alert">Opslaan lukt niet op dit apparaat.</p>' : ''}${grafiekBlok()}${recordBlok()}${geschiedenisBlok()}`;
 }
 
 function tekenGrafiek() {

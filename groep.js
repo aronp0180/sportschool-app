@@ -183,7 +183,7 @@ function groepScherm() {
   if (!A.uid || A.verlopen) return `${kop('', 'Train samen')}<div class="pad"><p class="mut">Word lid van een groep en zie tijdens elke oefening wat de anderen de laatste keer deden. Daar heb je een account voor nodig.</p>
     ${A.uid ? '' : '<button class="go" data-doe="aMaak">Account maken</button>'}<button class="${A.uid ? 'go' : 'alt'}" data-doe="aInlog">Inloggen</button></div>`;
   if (!G.groep) return `${kop('', 'Train samen')}<div class="pad">
-    <label class="mut">Je naam in de groep<input class="veld" id="gik" maxlength="20" autocomplete="given-name" value="${esc(groepVeld.ik ?? G.naam ?? '')}"></label>${fout}
+    <label class="mut">Je naam in de groep<input class="veld" id="gik" maxlength="20" autocomplete="given-name" value="${esc(groepVeld.ik ?? (G.naam || '').slice(0, 20))}"></label>${fout}
     <h2 class="ruim">Lid worden</h2><input class="veld code" id="gcode" aria-label="Code van de groep" placeholder="Code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(groepVeld.code)}">
     <button class="go" data-doe="gWord" ${groepBezig ? 'disabled' : ''}>${groepBezig ? 'Even geduld...' : 'Lid worden'}</button>
     <h2 class="ruim">Zelf beginnen</h2><input class="veld" id="gnaam" aria-label="Naam van je groep" placeholder="Naam van je groep" maxlength="30" autocomplete="off" value="${esc(groepVeld.naam)}">
@@ -214,7 +214,7 @@ function pakNaam() {
 async function zetGroep(id, naam, ik, extra = []) {
   const tekst = tekstVan(mijnDeel());
   await schrijfOnline([...extra, lidSchrijf(id, ik, tekst)]);
-  G.naam = ik;
+  G.naam ||= ik;
   G.groep = { id, naam };
   groepVeld = { code: '', naam: '', ik: null };
   groepStand = null;

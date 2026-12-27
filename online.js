@@ -112,6 +112,7 @@ async function onlineNu(kijk = false) {
   onlineLoopt = true;
   try {
     for (let poging = 0; poging < 3; poging++) {
+      if (!online.sleutel || A.uid) break;
       const tekst = onlineTekst(), sha = await vingerafdruk(tekst);
       if (sha === online.sha) { 
         zetStand('goed');
@@ -156,7 +157,7 @@ function standTekst() {
 }
 // Melding op het startscherm als er iets van je nodig is.
 function onlineMelding() {
-  if (online.sleutel && ['fout', 'botsing'].includes(onlineStand)) return `<div class="pad"><p role="alert">Online opslaan staat stil. ${esc(standTekst())}</p><button class="alt" data-tab="dashboard">Bekijken</button></div>`;
+  if (online.sleutel && ['fout', 'botsing'].includes(onlineStand)) return `<div class="pad"><p role="alert">Online opslaan staat stil. ${esc(standTekst())}</p><button class="alt" data-tab="account">Bekijken</button></div>`;
   return klaar ? `<p class="mut pad" id="onlinestand">${esc(standTekst())}</p>` : '';
 }
 
