@@ -223,6 +223,7 @@ async function accountNu() {
       A.laatst = Date.now();
       await bewaarAccount();
       zetAccStand('goed');
+      if (moetNaam() && !$('#mijnnaam')) teken();
       await deelMetGroep();
       break;
     }
@@ -294,6 +295,21 @@ function accountScherm() {
 
 // Zonder account kom je alleen op het startscherm. Een lopende training mag je eerst afmaken.
 const moetInloggen = () => accountsAan && !A.uid && !opslagFout && !G.bezig && !klaar;
+// Vraagt na het inloggen eenmalig je naam. Dat kan pas als bekend is dat die nog niet in je account staat.
+let naamVeld = null;
+const moetNaam = () => !!A.uid && !!A.basis && !G.naam && !G.bezig && !klaar;
+const naamScherm = () => `<div class="top"><p class="mut">Welkom bij TrainClub</p><h1>Hoe heet je?</h1></div><form class="pad" id="naamform" novalidate>
+  <label class="mut">Je naam<input class="veld" id="mijnnaam" maxlength="30" autocomplete="name" enterkeyhint="done" value="${esc(naamVeld ?? A.naam ?? '')}"></label>
+  <button class="go" type="submit">Verder</button><p class="mut">Je ziet je naam op het startscherm. Word je lid van een groep, dan ziet die groep hem ook.</p></form>`;
+function bewaarNaam() {
+  const naam = (naamVeld ?? A.naam ?? '').trim().slice(0, 30);
+  if (!naam) return toast('Vul je naam in');
+  G.naam = naam; naamVeld = null; tab = 'trainen';
+  document.activeElement?.blur();
+  bewaarGegevens();
+  teken();
+}
+
 function startInlogScherm() {
   if (accScherm) return accountScherm();
   return `<div class="welkom"><div><svg viewBox="60 90 392 326" aria-hidden="true"><path d="M84 164h344a14 14 0 0 1 14 14v20a14 14 0 0 1-14 14H286v182a14 14 0 0 1-14 14h-32a14 14 0 0 1-14-14V212H84a14 14 0 0 1-14-14v-20a14 14 0 0 1 14-14z"/><g><rect x="140" y="98" width="44" height="180" rx="14"/><rect x="94" y="124" width="36" height="128" rx="14"/><rect x="328" y="98" width="44" height="180" rx="14"/><rect x="382" y="124" width="36" height="128" rx="14"/></g></svg>
@@ -349,7 +365,7 @@ async function naarGoogle(wat) {
     await wachtrij;
     await opslag.schrijf('google', poging);
     location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
-      client_id: FIREBASE.googleId, redirect_uri: terugAdres(), response_type: 'id_token', scope: 'openid email', hl: 'nl',
+      client_id: FIREBASE.googleId, redirect_uri: terugAdres(), response_type: 'id_token', scope: 'openid email profile', hl: 'nl',
       state: poging.state, nonce: await sha256(poging.nonce), ...(A.uid ? { login_hint: A.email } : { prompt: 'select_account' })
     }));
   } catch { accBezig = false; accMelding = 'Dat lukt nu niet. Probeer het nog eens.'; teken(); }
@@ -375,7 +391,7 @@ async function terugVanGoogle() {
     if (inhoud?.nonce !== await sha256(poging.nonce)) throw new AccountFout(FOUTEN.MISSING_OR_INVALID_NONCE);
     const d = await inlogVraag('signInWithIdp', { postBody: new URLSearchParams({ id_token: bewijs, providerId: 'google.com', nonce: poging.nonce }).toString(), requestUri: terugAdres(), returnSecureToken: true, returnIdpCredential: true });
     if (!d.idToken) throw new AccountFout('Er is al een account met dit e-mailadres. Log in met je wachtwoord.');
-    await verwerkInlog({ uid: d.localId, email: d.email, google: true, ...tokens(d) }, poging.wat === 'maak' && !d.isNewUser ? 'inlog' : poging.wat);
+    await verwerkInlog({ uid: d.localId, email: d.email, google: true, naam: (d.displayName || '').slice(0, 30), ...tokens(d) }, poging.wat === 'maak' && !d.isNewUser ? 'inlog' : poging.wat);
   } catch (e) { accMelding = e instanceof AccountFout ? e.message : 'Dat lukt nu niet. Controleer je internet en probeer het nog eens.'; }
   accBezig = false;
   teken();
@@ -471,8 +487,8 @@ Object.assign(DOE, {
   }
 });
 
-document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'accform') accountVerstuur(); });
-document.addEventListener('input', e => { if (e.target.id === 'aemail') accVeld.email = e.target.value; if (e.target.id === 'aww') accVeld.ww = e.target.value; });
+document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'accform') accountVerstuur(); if (e.target.id === 'naamform') bewaarNaam(); });
+document.addEventListener('input', e => { if (e.target.id === 'aemail') accVeld.email = e.target.value; if (e.target.id === 'aww') accVeld.ww = e.target.value; if (e.target.id === 'mijnnaam') naamVeld = e.target.value; });
 document.addEventListener('change', e => { if (e.target.id === 'kopie' && e.target.files[0]) zetKopieTerug(e.target.files[0]); });
 addEventListener('online', accountKijk);
 // Terug met de terugknop vanaf Google: maak de knoppen weer bruikbaar.
