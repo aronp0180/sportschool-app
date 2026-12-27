@@ -112,6 +112,7 @@ async function onlineNu(kijk = false) {
   onlineLoopt = true;
   try {
     for (let poging = 0; poging < 3; poging++) {
+      if (!online.sleutel || A.uid) break;
       const tekst = onlineTekst(), sha = await vingerafdruk(tekst);
       if (sha === online.sha) { 
         zetStand('goed');
