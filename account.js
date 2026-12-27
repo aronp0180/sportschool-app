@@ -305,8 +305,8 @@ function startInlogScherm() {
   return `<div class="welkom"><div><svg viewBox="60 90 392 326" aria-hidden="true"><path d="M84 164h344a14 14 0 0 1 14 14v20a14 14 0 0 1-14 14H286v182a14 14 0 0 1-14 14h-32a14 14 0 0 1-14-14V212H84a14 14 0 0 1-14-14v-20a14 14 0 0 1 14-14z"/><g><rect x="140" y="98" width="44" height="180" rx="14"/><rect x="94" y="124" width="36" height="128" rx="14"/><rect x="328" y="98" width="44" height="180" rx="14"/><rect x="382" y="124" width="36" height="128" rx="14"/></g></svg>
     <h1>TrainClub</h1><p class="mut">Log je trainingen en vergelijk met je groep.</p></div>
     <div class="pad">${heeftIets() ? `<p>Op dit apparaat staan al ${telling(G)}. Die kun je meenemen naar je account.</p>` : ''}${accMelding ? `<p role="alert">${esc(accMelding)}</p>` : ''}
-    <button class="go" data-doe="aMaak">Account maken</button><button class="alt licht" data-doe="aInlog">Inloggen</button>
-    ${FIREBASE.googleId ? `<p class="mut of">of</p>${googleKnop('aGoogle', 'Doorgaan met Google')}` : ''}
+    ${FIREBASE.googleId ? `${googleKnop('aGoogle', 'Doorgaan met Google')}<p class="mut of">of met e-mail</p>` : ''}
+    <button class="alt licht" data-doe="aMaak">Account maken</button><button class="alt licht" data-doe="aInlog">Inloggen</button>
     ${heeftIets() ? '<button class="link links" data-doe="aLater">Later, eerst naar mijn trainingen</button>' : ''}</div></div>`;
 }
 
