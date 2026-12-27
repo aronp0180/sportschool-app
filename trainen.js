@@ -78,10 +78,10 @@ function startScherm() {
     return n < 1 ? 'Vandaag gedaan' : n < 2 ? 'Gisteren gedaan' : n + ' dagen geleden';
   };
   const lijst = G.schemas.filter(s => s.items.length), naam = G.naam ? ' ' + esc(G.naam) : '';
-  return `<div class="top"><p class="mut">${klaar ? 'Goed gedaan' + naam : naam ? 'Welkom' + naam : ''}</p><h1>${klaar ? 'Opgeslagen' : 'Wat train je vandaag?'}</h1>${klaar ? `<p class="mut onder8">${esc(klaar.naam)}: ${sets(klaar.sets)}.${klaar.records.length ? ` Nieuw record: ${esc(klaar.records.join(', '))}.` : ''}</p>` : ''}</div>${onlineMelding()}
+  return `<div class="top"><p class="mut">${klaar ? 'Goed gedaan' + naam : naam ? 'Welkom' + naam : ''}</p><h1>${klaar ? 'Opgeslagen' : 'Wat train je vandaag?'}</h1>${klaar ? `<p class="mut onder8">${esc(klaar.naam)}: ${sets(klaar.sets)}.${klaar.records.length ? ` Nieuw record: ${esc(klaar.records.join(', '))}.` : ''}</p>` : ''}</div>${A.uid ? accountMelding() : onlineMelding()}
     <div class="week">${week}</div>
     <div class="dagen">${lijst.map(s => `<button class="dag" data-doe="tStart" data-w="${s.id}"><span><b>${esc(s.naam)}</b>${wanneer(s)}, ${s.items.length} ${s.items.length === 1 ? 'oefening' : 'oefeningen'}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>`).join('')
-      || '<div class="pad"><p class="mut">Je hebt nog geen training. Maak er eerst een.</p><button class="go" data-tab="schemas">Naar mijn schema\'s</button></div>'}</div>`;
+      || '<div class="pad"><p class="mut">Je hebt nog geen training. Maak er eerst een.</p><button class="go" data-tab="schemas">Naar mijn schema\'s</button>' + (accountsAan && !A.uid ? '<button class="alt" data-doe="aInlog">Inloggen of account maken</button>' : '') + '</div>'}</div>`;
 }
 
 function setScherm() {
@@ -95,14 +95,14 @@ function setScherm() {
   const eersteKeer = o.eigen ? 'Eerste keer' : s.kg === null ? 'Eerste keer, vul je gewicht in' : 'Eerste keer, controleer je gewicht';
   const regelaar = (veld, naam, w) => `<div class="stap ${veld === 'kg' ? 'zwaar' : ''}"><button data-doe="tStap" data-v="${veld}" data-d="-1" aria-label="Minder ${naam}">−</button><label>${veld === 'kg' ? (o.eigen ? 'extra gewicht (kg)' : 'kilo') : 'herhalingen'}<input id="t${veld}" inputmode="${veld === 'kg' ? 'decimal' : 'numeric'}" autocomplete="off" placeholder="–" value="${w === null ? '' : getal(w)}"></label><button data-doe="tStap" data-v="${veld}" data-d="1" aria-label="Meer ${naam}">+</button></div>`;
   return `<div class="top"><div class="rij"><span class="mut">${esc(t.naam)}, ${t.nu + 1} van ${t.items.length}</span><span class="acties"><button class="link" data-doe="tMenu" aria-label="Meer keuzes" aria-expanded="${trainMenu === 'menu'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button><button class="link" data-doe="tStop">Stoppen</button></span></div>
-    ${trainMenu === 'menu' ? menuBlok() : ''}<h1 class="oefening ${o.naam.length > 16 ? 'lang' : o.naam.length > 11 ? 'middel' : ''}">${esc(o.naam)}</h1><p class="mut onder8">${vorige ? `Vorige keer: <b>${vorigeTekst(vorige, it.oefening)}</b>` : eersteKeer}</p>
+    ${trainMenu === 'menu' ? menuBlok() : ''}<h1 class="oefening ${o.naam.length > 16 ? 'lang' : o.naam.length > 11 ? 'middel' : ''}">${esc(o.naam)}</h1><div class="rij onder8 vorige"><p class="mut">${vorige ? `Vorige keer: <b>${vorigeTekst(vorige, it.oefening)}</b>` : eersteKeer}</p>${groepKnop()}</div>
     <div class="balk">${t.items.map((x, i) => `<button data-doe="tOefening" data-w="${i}" aria-label="${esc(G.oefeningen[x.oefening].naam)}${x.over ? ', overgeslagen' : helemaalKlaar(x) ? ', klaar' : ''}" class="${i === t.nu ? 'nu' : x.over ? 'over' : helemaalKlaar(x) ? 'af' : ''}"><i></i></button>`).join('')}</div></div>
     ${it.over ? `<div class="pad"><p>Overgeslagen. Van deze oefening wordt niets opgeslagen.</p>
       ${volgende >= 0 ? `<button class="go" data-doe="tOefening" data-w="${volgende}">Volgende: ${esc(G.oefeningen[t.items[volgende].oefening].naam)}</button>` : '<button class="go" data-doe="tStop">Training afronden</button>'}
       <button class="alt" data-doe="tToch">Toch doen</button></div>` : `<div class="pad log"><div class="sets">${it.sets.map((x, i) => { const g = alles ? oordeel(x, toen[i]) : ''; return `<button data-doe="tSet" data-w="${i}" class="${x.klaar ? 'klaar ' + g : ''} ${i === t.set ? 'nu' : ''}" aria-label="Set ${i + 1}, ${setTekst(x, it.oefening)}${x.klaar ? ', klaar' + UITLEG[g] : ''}">${x.klaar ? '✓ ' : ''}set ${i + 1} ${TEKEN[g]}<b>${setTekst(x, it.oefening)}</b></button>`; }).join('')}</div>
       <div class="rij mut doel"><span>Doel: ${it.doel.sets} × ${reps(it.doel.reps)}</span><span><button class="link" data-doe="tMin" ${it.sets.length < 2 ? 'disabled' : ''} aria-label="Set ${t.set + 1} verwijderen">${zekerSet === t.set ? 'Zeker?' : '− set ' + (t.set + 1)}</button><button class="link" data-doe="tPlus" ${it.sets.length > 11 ? 'disabled' : ''} aria-label="Set toevoegen">+ set</button></span></div>
       ${regelaar('kg', 'gewicht', s.kg)}${regelaar('reps', 'herhalingen', s.reps)}
-      ${hoofdknop}${s.klaar ? `<button class="alt" data-doe="tOngedaan">Set ${t.set + 1} niet gedaan</button>` : volgende >= 0 ? `<p class="mut hierna">Hierna: ${esc(G.oefeningen[t.items[volgende].oefening].naam)}</p>` : ''}</div>`}`;
+      ${hoofdknop}${s.klaar ? `<button class="alt" data-doe="tOngedaan">Set ${t.set + 1} niet gedaan</button>` : volgende >= 0 ? `<p class="mut hierna">Hierna: ${esc(G.oefeningen[t.items[volgende].oefening].naam)}</p>` : ''}</div>`}${trainMenu === 'groep' && G.groep ? groepBlad() : ''}`;
 }
 
 function menuBlok() {
@@ -218,6 +218,7 @@ Object.assign(DOE, {
       slaatOp = false;
       teken();
       onlineNu();
+      accountNu();
     });
     return false;
   }

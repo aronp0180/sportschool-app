@@ -101,13 +101,16 @@ function geschiedenisBlok() {
 }
 
 function dashboardScherm() {
+  if (accScherm) return accountScherm();
   if (instellen) return instelScherm();
-  const dringend = botsing || onlineStand === 'fout';
-  return `${weekBlok()}${opslagFout ? '<p class="pad" role="alert">Opslaan lukt niet op dit apparaat.</p>' : ''}${dringend ? `<div class="pad">${onlineBlok()}</div>` : ''}
+  // Zonder Firebase, of zolang de oude opslag op GitHub nog in gebruik is, blijft dat blok staan.
+  const metGithub = !A.uid && (!accountsAan || online.sleutel);
+  const dringend = metGithub && (botsing || onlineStand === 'fout'), accDringend = accProbleem();
+  return `${weekBlok()}${opslagFout ? '<p class="pad" role="alert">Opslaan lukt niet op dit apparaat.</p>' : ''}${dringend ? `<div class="pad">${onlineBlok()}</div>` : ''}${accDringend ? `<div class="pad">${accountBlok()}</div>` : ''}
     ${grafiekBlok()}${recordBlok()}${geschiedenisBlok()}
-    <div class="pad">${dringend ? '' : onlineBlok()}
+    <div class="pad">${accountsAan && !accDringend ? accountBlok() : ''}${metGithub && !dringend ? onlineBlok() : ''}
       <label class="mut">Je naam, voor de begroeting<input class="veld" id="ikben" value="${esc(G.naam || '')}" maxlength="20" autocomplete="given-name"></label>
-      ${wisBlok()}
+      ${kopieBlok()}${wisBlok()}
       <h2>App</h2><button class="alt" id="ververs">App vernieuwen</button></div>`;
 }
 
