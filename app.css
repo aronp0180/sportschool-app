@@ -188,3 +188,27 @@ nav[hidden]{display:none}
 .tipknop{justify-self:center;padding:0 12px}
 @media(max-height:620px){.welkom:has(.tipknop) .pad{gap:9px}.welkom:has(.tipknop) svg:not(button svg){width:68px;margin-bottom:10px}}
 .doe{list-style:none;counter-reset:s;margin:16px 0;padding:0}.doe li{counter-increment:s;display:block;position:relative;padding:14px 0 14px 40px;border-top:1px solid #2c2c31}.doe li::before{content:counter(s);position:absolute;left:4px;font-family:var(--sport);font-size:22px;line-height:1.1;color:var(--mark)}.doe b{font-weight:600}
+/* De iPhone in de tip doet de stappen voor. Alles loopt in dezelfde lus van 13 seconden; "mee" laat de lijst meelopen. */
+.voordoen{display:block;width:250px;margin:14px auto 0;border-radius:14%/12%;overflow:hidden}.voordoen text{fill:var(--ink);font-size:13px;font-weight:600}.voordoen .kop{font:400 22px var(--sport);text-anchor:middle}.voordoen .op{fill:var(--on);text-anchor:middle;font-size:12px}.voordoen .label{font-size:8px;font-weight:500;text-anchor:middle}
+.vlak0{fill:#000}.vlak1{fill:#1d1d20}.vlak2{fill:#2a2a2f}.vlak3{fill:#3a3a41}.grijs{fill:#5c5c66}.oranje{fill:var(--mark)}.wit{fill:#fff}.rand{fill:none;stroke:#4a4a52;stroke-width:2}
+.stip,.lijntje{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.stip{stroke-width:3.4}
+:where(.voordoen g[class],.v-rij,.v-tik,.mee li){animation:13s cubic-bezier(.3,0,.2,1) infinite both}
+.voordoen .v-menu{animation-name:v-menu;transform-origin:172px 190px}.voordoen .v-deel{animation-name:v-deel}.voordoen .v-rol{animation-name:v-rol}.v-rij{fill:var(--mark)}.v-rij.een{animation-name:v-een}.v-rij.twee{animation-name:v-twee}.voordoen .v-voeg{animation-name:v-voeg}.voordoen .v-thuis{animation-name:v-thuis}.voordoen .v-app{animation-name:v-app;transform-origin:166px 98px}
+.v-tik{fill:rgba(255,255,255,.25);stroke:#fff;stroke-width:1.5;animation-name:v-tik}
+@keyframes v-menu{0%,11%{opacity:0;transform:scale(.6)}14%,24%{opacity:1;transform:none}27%,to{opacity:0;transform:none}}
+@keyframes v-deel{0%,24%{transform:translateY(200px)}29%,to{transform:none}}
+@keyframes v-rol{0%,31%{transform:none}38%,to{transform:translateY(-52px)}}
+@keyframes v-een{0%,20%{opacity:0}22%,to{opacity:1}}
+@keyframes v-twee{0%,42%{opacity:0}44%,to{opacity:1}}
+@keyframes v-voeg{0%,47%{transform:translateY(220px)}52%,to{transform:none}}
+@keyframes v-thuis{0%,65%{opacity:0}69%,97%{opacity:1}to{opacity:0}}
+@keyframes v-app{0%,70%{opacity:0;transform:scale(.3)}75%{opacity:1;transform:scale(1.18)}78%,to{opacity:1;transform:none}}
+@keyframes v-tik{0%,3%{opacity:0;transform:translate(150px,170px)}8%{opacity:1;transform:translate(172px,211px)}10%{opacity:1;transform:translate(172px,211px) scale(.7)}12%{opacity:1;transform:translate(172px,211px)}19%{opacity:1;transform:translate(166px,143px)}21%{opacity:1;transform:translate(166px,143px) scale(.7)}23%{opacity:1;transform:translate(166px,143px)}25%,30%{opacity:0;transform:translate(150px,190px)}31%{opacity:1;transform:translate(150px,205px)}38%{opacity:1;transform:translate(150px,153px)}41%{opacity:1;transform:translate(171px,175px)}43%{opacity:1;transform:translate(171px,175px) scale(.7)}45%{opacity:1;transform:translate(171px,175px)}47%,54%{opacity:0;transform:translate(140px,90px)}59%{opacity:1;transform:translate(153px,51px)}61%{opacity:1;transform:translate(153px,51px) scale(.7)}63%{opacity:1;transform:translate(153px,51px)}65%,to{opacity:0;transform:translate(153px,51px)}}
+.doe.mee{margin:14px 0 12px}.mee li{padding-top:10px;padding-bottom:10px;opacity:.4;animation-timing-function:linear}
+.mee li:nth-child(1){animation-name:s1}.mee li:nth-child(2){animation-name:s2}.mee li:nth-child(3){animation-name:s3}
+@keyframes s1{0%,24%{opacity:1}27%,98%{opacity:.4}to{opacity:1}}
+@keyframes s2{0%,24%{opacity:.4}27%,47%{opacity:1}50%,to{opacity:.4}}
+@keyframes s3{0%,47%{opacity:.4}50%,97%{opacity:1}to{opacity:.4}}
+@media(max-height:700px){.voordoen{width:200px}}
+@media(max-height:620px){.voordoen{width:158px;margin-top:8px}.blad:has(.voordoen) h2{font-size:30px}.doe.mee{margin:8px 0 6px}.mee li{padding-top:6px;padding-bottom:6px}.mee~.mut{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.voordoen{display:none}.mee li{animation:none;opacity:1}}
