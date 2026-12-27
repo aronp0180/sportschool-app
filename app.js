@@ -55,7 +55,7 @@ async function vernieuw() {
   }
 }
 // Balk onderaan zodra er een nieuwe versie is, maar niet tijdens een training.
-const nieuwBalk = () => nieuweVersie && !G.bezig ? '<button class="nieuw" id="vernieuw">Nieuwe versie klaar. Tik om te vernieuwen</button>' : '';
+const nieuwBalk = () => nieuweVersie && !G.bezig ? '<button class="nieuw" id="vernieuw">Nieuwe versie klaar. Tik om te vernieuwen</button>' : tipBalk();
 
 document.addEventListener('click', e => {
   const b = e.target.closest('button');

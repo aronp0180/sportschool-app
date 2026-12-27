@@ -8,8 +8,15 @@ try { tipWeg = !!localStorage.getItem('tipweg'); } catch {}
 
 const magTip = () => (opIphone || opAndroid) && !alsApp();
 const tipKnop = () => magTip() ? '<button class="link tipknop" data-doe="bOpen">Zet TrainClub op je beginscherm</button>' : '';
-const tipBalk = () => magTip() && !tipWeg ? `<div class="tip"><button data-doe="bOpen"><b>Zet TrainClub op je beginscherm</b><span class="mut">Dan opent hij als een echte app</span></button>
-  <button data-doe="bWeg" aria-label="Tip verbergen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div>` : '';
+// Oranje melding boven het menu op Trainen. Hij schuift één keer omhoog, zodra het grote blad weg is.
+let balkKomt = true;
+function tipBalk() {
+  if (!magTip() || tipWeg || tab !== 'trainen' || G.bezig || klaar || moetInloggen() || moetNaam()) return '';
+  const komt = balkKomt && !tipOpen;
+  if (komt) balkKomt = false;
+  return `<div class="tip${komt ? ' komt' : ''}"><button data-doe="bOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M7.5 9.5l4.5 4.5 4.5-4.5M4 17v3.5h16V17"/></svg><span><b>Zet op je beginscherm</b><small>Dan opent hij als een echte app</small></span></button>
+  <button data-doe="bWeg" aria-label="Tip verbergen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div>`;
+}
 
 // Doet de stappen voor op een getekende iPhone. De lijst eronder loopt mee. De tijden staan in app.css.
 const VOORDOEN = `<svg class="voordoen" viewBox="0 0 200 236" aria-hidden="true"><clipPath id="toestel"><rect width="200" height="236" rx="28"/></clipPath><g clip-path="url(#toestel)">
@@ -34,7 +41,7 @@ function tipVanzelf() {
     setTimeout(() => {
       if (tipOpen || G.bezig || accScherm || accBezig || isDruk()) return;
       sessionStorage.setItem('tip', '1');
-      tipOpen = tipKomt = true;
+      tipOpen = tipKomt = balkKomt = true;
       teken();
     }, $('#welkom') ? WELKOM_MS + 200 : 600);
   } catch {}
