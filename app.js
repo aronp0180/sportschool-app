@@ -17,7 +17,7 @@ const schermen = {
 
 let vorigScherm = '';
 function teken() {
-  const nu = [tab, scherm.open, scherm.kiezen, scherm.chat, G.bezig?.nu, G.bezig?.afronden, trainMenu === 'kies', trainMenu === 'reeks', !!klaar, instellen, !!botsing, accScherm, groepNu()?.id, keuzeNu(), A.uid, moetInloggen(), moetNaam()].join(), hoogte = $('#main').scrollTop;
+  const nu = [tab, scherm.open, scherm.kiezen, scherm.chat, scherm.groep, G.bezig?.nu, G.bezig?.afronden, trainMenu === 'kies', trainMenu === 'reeks', !!klaar, instellen, !!botsing, accScherm, groepNu()?.id, keuzeNu(), A.uid, moetInloggen(), moetNaam()].join(), hoogte = $('#main').scrollTop;
   $('#main').innerHTML = (moetInloggen() ? startInlogScherm() : moetNaam() ? naamScherm() : schermen[tab]()) + tipBlad();
   $('#nav').hidden = moetInloggen() || moetNaam();
   $('#nieuw').innerHTML = nieuwBalk();
@@ -72,7 +72,7 @@ document.addEventListener('click', e => {
   if (b.dataset.doe !== 'aGoogleWeg') zekerWegG = false;
   if (b.id === 'vernieuw' || b.id === 'ververs') vernieuw();
   else if (b.dataset.tab) {
-    klaar = null; trainMenu = null; groepMelding = '';
+    klaar = null; trainMenu = null; groepMelding = ''; scherm.groep = false;
     if (accScherm && !accBezig) { DOE.aSluit(); accScherm = null; }
     if (b.dataset.tab === tab) { DOE.terug(); scherm.kiezen = false; }
     if (b.dataset.tab === 'account' && tab !== 'account') vanTab = tab;
