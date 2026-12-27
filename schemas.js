@@ -69,10 +69,10 @@ function schemaScherm() {
       <button class="alt klein" data-doe="open" data-w="${x.id}">Aanpassen</button></div>`).join('') || '<p class="mut">Je hebt nog geen schema.</p>'}</div>`;
 }
 
-// Laat per schema zien of je vriendengroep het ziet. Zonder vriendengroep is er niets te delen.
-const deelMet = () => mijnVrienden().length === 1 ? esc(mijnVrienden()[0].naam) : `${mijnVrienden().length} groepen`;
-const deelTekst = s => A.uid && mijnVrienden().length && s.items.length ? `<p class="deelt ${s.prive ? 'mut' : ''}">${s.prive ? 'Alleen voor jou' : `Gedeeld met ${deelMet()}`}</p>` : '';
-const deelKnop = s => A.uid && mijnVrienden().length ? `<button class="rij deelknop" role="switch" aria-checked="${!s.prive}" data-doe="vDeel"><span>Delen met ${deelMet()}<small class="mut">Je vrienden kunnen dit schema overnemen, zonder je gewichten.</small></span><i></i></button>` : '';
+// Laat per schema zien wie het ziet. Zonder groep is er niets te delen.
+const deelMet = () => { const n = mijnVrienden().length; return [...(n ? [n === 1 ? esc(mijnVrienden()[0].naam) : n + ' groepen'] : []), ...(G.algemeen ? ['Iedereen'] : [])].join(' en '); };
+const deelTekst = s => A.uid && mijnGroepen().length && s.items.length ? `<p class="deelt ${s.prive ? 'mut' : ''}">${s.prive ? 'Alleen voor jou' : `Gedeeld met ${deelMet()}`}</p>` : '';
+const deelKnop = s => A.uid && mijnGroepen().length ? `<button class="rij deelknop" role="switch" aria-checked="${!s.prive}" data-doe="vDeel"><span>Delen met ${deelMet()}<small class="mut">Anderen kunnen dit schema overnemen, zonder je gewichten.</small></span><i></i></button>` : '';
 
 function bewerkScherm(s) {
   const teller = (i, veld, w, naam) => `<span class="teller"><button data-doe="tel" data-w="${i}" data-v="${veld}" data-d="-1" aria-label="Minder ${naam}">−</button><b>${w}</b><button data-doe="tel" data-w="${i}" data-v="${veld}" data-d="1" aria-label="Meer ${naam}">+</button></span>`;
