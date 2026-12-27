@@ -251,28 +251,42 @@ function accTekst() {
 }
 const accProbleem = () => !!A.uid && (A.verlopen || accStand === 'fout');
 function accountMelding() {
-  if (accProbleem()) return `<div class="pad"><p role="alert">Online opslaan staat stil. ${esc(accTekst())}</p><button class="alt" data-tab="dashboard">Bekijken</button></div>`;
+  if (accProbleem()) return `<div class="pad"><p role="alert">Online opslaan staat stil. ${esc(accTekst())}</p><button class="alt" data-tab="account">Bekijken</button></div>`;
   return klaar ? `<p class="mut pad" id="accstand">${esc(accTekst())}</p>` : '';
 }
 
 function accountBlok() {
-  if (!A.uid) return `<h2>Account</h2><p class="mut">Met een account staan je trainingen ook online. Je kunt ze dan terughalen op een andere telefoon.</p>
+  if (!A.uid) return `<p class="mut">Met een account staan je trainingen ook online. Je kunt ze dan terughalen op een andere telefoon.</p>
     <button class="go" data-doe="aMaak">Account maken</button><button class="alt" data-doe="aInlog">Inloggen</button>`;
-  return `<h2>Account</h2><p class="mail">${esc(A.email)}</p><p class="mut" id="accstand">${esc(accTekst())}</p>
+  return `<p class="mail">${esc(A.email)}</p><p class="mut" id="accstand">${esc(accTekst())}</p>
     ${A.verlopen ? '<button class="go" data-doe="aInlog">Opnieuw inloggen</button>' : ''}
     <button class="alt" data-doe="aUit">${zekerUit ? (zekerUit === 'vuil' ? 'Nog niet alles staat online. Toch uitloggen?' : 'Zeker weten? Tik nog een keer') : 'Uitloggen'}</button>
-    ${zekerUit ? '<p class="mut">Je trainingen gaan van dit apparaat af. Wat online staat, blijft in je account.</p>' : ''}
-    <button class="alt" data-doe="aWeg">Account verwijderen</button>`;
+    ${zekerUit ? '<p class="mut">Je trainingen gaan van dit apparaat af. Wat online staat, blijft in je account.</p>' : ''}`;
 }
 function kopieBlok() {
   return `<h2>Kopie</h2><p class="mut">Bewaar af en toe zelf een bestand met al je trainingen, bijvoorbeeld in iCloud Drive of Google Drive.</p>
     <button class="alt" data-doe="kBewaar">Kopie bewaren</button><label class="alt knop kopie">Kopie terugzetten<input type="file" id="kopie" accept=".json,application/json"></label>`;
 }
 
+// Het accountscherm open je met de knop rechtsboven op Trainen en Dashboard.
+let vanTab = 'trainen';
+const accountKnop = () => '<button class="rond" data-tab="account" aria-label="Account en instellingen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.6-4 3.6-6 7.5-6s6.9 2 7.5 6"/></svg></button>';
+function accountPagina() {
+  if (accScherm) return accountScherm();
+  if (instellen) return instelScherm();
+  // Zonder Firebase, of zolang de oude opslag op GitHub nog in gebruik is, blijft dat blok staan.
+  const metGithub = !A.uid && (!accountsAan || online.sleutel);
+  return `<div class="top"><div class="rij"><span class="mut">Account</span><button class="link" data-tab="${vanTab}">Terug</button></div><h1 class="wie">${esc(G.naam || 'Instellingen')}</h1></div>
+    <div class="pad">${accountsAan ? accountBlok() : ''}${metGithub ? onlineBlok() : ''}
+      <label class="mut">Je naam<input class="veld" id="ikben" value="${esc(G.naam || '')}" maxlength="30" autocomplete="name"></label>
+      ${kopieBlok()}<h2>App</h2><button class="alt" id="ververs">App vernieuwen</button>${wisBlok()}
+      ${A.uid ? '<button class="alt ruim" data-doe="aWeg">Account verwijderen</button>' : ''}</div>`;
+}
+
 const PRIVACY = `<div class="uitleg mut"><p>De app bewaart je e-mailadres, je naam en je trainingen. Dat is nodig om je account te laten werken. Er zijn geen advertenties en je gegevens worden niet verkocht.</p>
   <p>Alles staat bij Firebase, een dienst van Google. Andere gebruikers kunnen er niet bij. De maker van de app kan er als beheerder technisch wel bij.</p>
   <p>Word je lid van een groep, dan ziet die groep je naam, je totalen per week en per oefening je record en je laatste keer. Je kunt een groep altijd verlaten.</p>
-  <p>Bij Dashboard kun je een kopie van je gegevens bewaren en je account met alles erin verwijderen.</p></div>`;
+  <p>Bij Account kun je een kopie van je gegevens bewaren en je account met alles erin verwijderen.</p></div>`;
 
 const googleKnop = (doe, t) => `<button class="google" type="button" data-doe="${doe}" ${accBezig ? 'disabled' : ''}><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>${accBezig ? 'Even geduld...' : t}</button>`;
 
@@ -285,7 +299,7 @@ function accountScherm() {
   if (accScherm === 'anders') return `${kop('Let op', 'Ander account')}<div class="pad"><p>Op dit apparaat staan nog trainingen van <span class="mail">${esc(A.email)}</span>. Ga je verder, dan verdwijnen die hier. Wat al online stond, blijft in dat account.</p>
     <button class="alt" data-doe="aLeeg">${zekerLeeg ? 'Zeker weten? Tik nog een keer' : 'Verder met het andere account'}</button></div>`;
   if (accScherm === 'vergeten') return `${kop('Account', 'Wachtwoord vergeten')}<form class="pad" id="accform" novalidate><p class="mut">Je krijgt een mail met een link om een nieuw wachtwoord te kiezen.</p>${email}${fout}${knop('Stuur de mail')}</form>`;
-  if (accScherm === 'weg') return `${kop('Account', 'Account verwijderen')}<form class="pad" id="accform" novalidate><p>Je account en alles wat online staat, worden gewist. Ook je trainingen op dit apparaat verdwijnen, en je gaat uit je groep. Dit kun je niet terugdraaien.</p><p class="mut">Wil je je trainingen houden? Tik dan eerst bij Dashboard op Kopie bewaren.</p>
+  if (accScherm === 'weg') return `${kop('Account', 'Account verwijderen')}<form class="pad" id="accform" novalidate><p>Je account en alles wat online staat, worden gewist. Ook je trainingen op dit apparaat verdwijnen, en je gaat uit je groep. Dit kun je niet terugdraaien.</p><p class="mut">Wil je je trainingen houden? Tik dan eerst bij Account op Kopie bewaren.</p>
     ${A.google ? `${fout}<p class="mut">Google vraagt je eerst om te bevestigen dat jij het bent. Daarna wordt je account meteen verwijderd.</p>${googleKnop('aGoogleWeg', zekerWegG ? 'Zeker weten? Tik nog een keer' : 'Bevestigen en verwijderen')}` : `${ww()}${fout}${knop('Definitief verwijderen')}`}</form>`;
   const maak = accScherm === 'maak', google = FIREBASE.googleId ? `${googleKnop('aGoogle', 'Doorgaan met Google')}<p class="mut of">of met e-mail</p>` : '';
   return `${kop('Account', maak ? 'Account maken' : 'Inloggen')}<form class="pad" id="accform" novalidate>${google}${email}${ww(maak)}${fout}${knop(maak ? 'Account maken' : 'Inloggen')}
@@ -455,7 +469,7 @@ async function zetKopieTerug(bestand) {
   teken();
 }
 
-const naarAccount = welk => { accScherm = welk; accMelding = ''; privacyOpen = false; tab = 'dashboard'; };
+const naarAccount = welk => { accScherm = welk; accMelding = ''; privacyOpen = false; tab = 'account'; };
 Object.assign(DOE, {
   aMaak() { naarAccount('maak'); },
   aInlog() { if (A.uid) accVeld.email = A.email; naarAccount('inlog'); },
