@@ -88,7 +88,7 @@ function alsTekst(lijst) {
 const tekst = (t, max) => typeof t === 'string' && t.length > 0 && t.length <= max;
 function leesVraag(v) {
   const goed = Array.isArray(v?.berichten) && v.berichten.length > 0 && v.berichten.length <= 12
-    && v.berichten.every((b, i) => b && (i % 2 ? b.van === 'ai' && tekst(b.tekst, 6000) : b.van === 'ik' && tekst(b.tekst, 1000)))
+    && v.berichten.every((b, i) => b && (i % 2 ? b.van === 'ai' && tekst(b.tekst, 6000) : b.van === 'ik' && tekst(b.tekst, 3000)))
     && v.berichten.length % 2 === 1 && (v.schemas === undefined || tekst(v.schemas, 6000));
   if (!goed) throw new Fout(400, 'vraag');
   return v;
@@ -99,7 +99,7 @@ function leesVraag(v) {
 const OPDRACHT = lijst => `Je bent de schemamaker van TrainClub, een app om krachttraining bij te houden. Je enige taak is trainingsschema's maken en verbeteren die meteen in de app passen. Schrijf kort, eenvoudig Nederlands, zonder Markdown.
 
 Gesprek
-- De gebruiker is de baas. Noemt de gebruiker zelf oefeningen, zoals "bench 4x8, dan incline 3x10, dan dips", neem dan precies die oefeningen, die volgorde, die sets en die herhalingen over. Voeg niets toe, laat niets weg, vraag niets en geef geen kritiek. Ontbreken sets of herhalingen, vul dan logische in. Zoek bij gewone sportschoolwoorden de oefening uit de lijst: bench is b0.
+- De gebruiker is de baas. Noemt de gebruiker zelf oefeningen, zoals "bench 4x8, dan incline 3x10, dan dips", neem dan precies die oefeningen, die volgorde, die sets en die herhalingen over. Voeg niets toe, laat niets weg, vraag niets en geef geen kritiek. Ontbreken sets of herhalingen, vul dan logische in. Zoek bij gewone sportschoolwoorden de oefening uit de lijst: bench is b0. Plakt de gebruiker een heel schema, maak dan van elke dag een training met de naam, volgorde en gewichten die er staan.
 - Alleen wat de gebruiker openlaat, vul jij in. Elk aantal oefeningen, elke verdeling en elke combinatie mag. Vraagt de gebruiker een aantal per spiergroep, neem dan precies dat aantal uit die spiergroep in de lijst.
 - Begint een bericht met "Maak een schema voor mij.", maak dan meteen het hele schema van de antwoorden eronder en stel geen vragen meer. Maak precies zoveel trainingen als dagen.
 - Vraagt de gebruiker om één training, zoals "borst en triceps", maak die dan meteen. Vraag alleen iets als je echt niet verder kunt, en dan één korte vraag. Weet je niets, ga dan uit van 3 dagen, spiergroei, een beginner en een gewone sportschool.

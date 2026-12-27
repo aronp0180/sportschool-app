@@ -80,8 +80,8 @@ async function stuurChat(klaargezet) {
   if (tekst) {
     // Ging het de vorige keer mis, dan hoort je nieuwe tekst bij die vraag.
     const laatste = chat.regels.at(-1);
-    if (laatste?.van === 'ik') laatste.kort = '', laatste.tekst = `${laatste.tekst}\n${tekst}`.slice(0, 1000);
-    else chat.regels.push({ van: 'ik', tekst: tekst.slice(0, 1000) });
+    if (laatste?.van === 'ik') laatste.kort = '', laatste.tekst = `${laatste.tekst}\n${tekst}`.slice(0, 3000);
+    else chat.regels.push({ van: 'ik', tekst: tekst.slice(0, 3000) });
     chat.tekst = '';
   }
   const dit = chat;
@@ -116,7 +116,7 @@ function vragenBlok() {
     <button class="${v.over ? 'go' : 'alt'}" data-doe="cAntwoord" data-w="">${v.over || 'Maakt niet uit'}</button>`;
 }
 const chatBegin = () => `<h2>Wat wil je trainen?</h2>
-    <p class="mut">Typ je oefeningen of je wens. Bijvoorbeeld: bench 4x8, incline 3x10, dan triceps.</p>
+    <p class="mut">Typ je wens, of plak je eigen schema. Bijvoorbeeld: bench 4x8, incline 3x10, dan triceps.</p>
     <button class="alt" data-doe="cVragen">Help me kiezen</button>
     <p class="mut klein13">Je berichten en schema's gaan naar Google Gemini. De AI kan fouten maken. Deel geen medische gegevens. Vanaf 18 jaar.</p>`;
 const gesprek = () => (chat.vragen ? vragenBlok() : chat.regels.length ? '' : chatBegin())
@@ -142,7 +142,7 @@ function chatScherm() {
   if (!A.uid || A.verlopen) return `${kop}<div class="pad"><p class="mut">Hier heb je een account voor nodig. Zelf een schema maken kan zonder account.</p>
     ${A.uid ? '' : '<button class="go" data-doe="aMaak">Account maken</button>'}<button class="${A.uid ? 'go' : 'alt'}" data-doe="aInlog">Inloggen</button></div>`;
   return `<div class="chat">${kop}<div class="pad" id="gesprek" role="log">${gesprek()}</div>
-    <div class="invoer"><textarea class="veld" id="ctekst" rows="1" maxlength="1000" aria-label="Je bericht" placeholder="${chatHulp()}">${esc(chat.tekst)}</textarea>
+    <div class="invoer"><textarea class="veld" id="ctekst" rows="1" maxlength="3000" aria-label="Je bericht" placeholder="${chatHulp()}">${esc(chat.tekst)}</textarea>
     <button id="stuur" data-doe="cStuur" aria-label="Versturen" ${chat.bezig ? 'disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div></div>`;
 }
 
