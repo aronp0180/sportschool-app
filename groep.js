@@ -1,8 +1,17 @@
 // Groepen: je deelt per oefening je laatste keer en je record, en je totalen per week. Losse trainingen deel je niet.
 // De code van een groep is ook de plek in de database. Zonder code is een groep niet te vinden.
 const CODETEKENS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // Zonder I, L, O, 0 en 1, want die lijken op elkaar.
-let groepStand = null;           // { id, tijd, leden: [{ uid, naam, laatste }] }, ook bewaard voor als je geen bereik hebt
+// Naast een eigen groep kun je lid zijn van de algemene groep, met iedereen die dat wil. Die plek is langer dan een code, dus je komt er alleen met de knop.
+const ALGEMEEN = { id: 'TRAINCLUB', naam: 'TrainClub' };
+let groepStanden = {};           // Per groep { tijd, leden: [{ uid, naam, laatste }] }, ook bewaard voor als je geen bereik hebt
+let groepKeuze = null;           // 'algemeen' of 'eigen'. Zonder keuze gaat je eigen groep voor.
 let groepVeld = { code: '', naam: '', ik: null }, groepMelding = '', groepBezig = false, zekerVerlaat = false, groepFout = false, groepHaalt = false;
+
+const keuzeNu = () => groepKeuze || (G.groep ? 'eigen' : 'algemeen');
+const mijnGroepen = () => [...(G.groep ? [G.groep] : []), ...(G.algemeen ? [ALGEMEEN] : [])];
+// De groep die je nu bekijkt, of undefined als je daar geen lid van bent.
+const groepNu = () => keuzeNu() === 'algemeen' ? (G.algemeen ? ALGEMEEN : undefined) : G.groep;
+const standNu = () => groepStanden[groepNu()?.id];
 
 const toonCode = c => c.slice(0, 4) + '-' + c.slice(4);
 const nieuweCode = () => Array.from(crypto.getRandomValues(new Uint32Array(8)), n => CODETEKENS[n % CODETEKENS.length]).join('');
@@ -44,17 +53,18 @@ function mijnOverzicht() {
 }
 const lidSchrijf = (id, naam, tekst) => ({ update: { name: `${DOCS}/groepen/${id}/leden/${A.uid}`, fields: { naam: { stringValue: naam }, laatste: { stringValue: tekst } } } });
 
-// Zet je eigen overzicht in de groep, alleen als er iets is veranderd.
+// Zet je eigen overzicht in je groepen, alleen als er iets is veranderd.
 async function deelMetGroep() {
-  if (!G.groep) return;
-  const naam = groepsNaam(), tekst = tekstVan(mijnDeel()), h = hash(G.groep.id + naam + tekst);
-  if (A.gedeeld === h) return;
-  const s = sessie;
-  try {
-    await schrijfOnline([lidSchrijf(G.groep.id, naam, tekst)]);
-    A.gedeeld = h;
-    await bewaarAccount();
-  } catch (e) { if (s !== sessie) throw e; }   // Lukt later vanzelf. Je trainingen zelf staan al online.
+  const naam = groepsNaam(), s = sessie;
+  for (const { id } of mijnGroepen()) {
+    const tekst = tekstVan(mijnDeel()), h = hash(id + naam + tekst);
+    if (A.gedeeld?.[id] === h) continue;
+    try {
+      await schrijfOnline([lidSchrijf(id, naam, tekst)]);
+      A.gedeeld = { ...Object(A.gedeeld), [id]: h };
+      await bewaarAccount();
+    } catch (e) { if (s !== sessie) throw e; }   // Lukt later vanzelf. Je trainingen zelf staan al online.
+  }
 }
 
 // Wat van anderen komt, wordt eerst gecontroleerd.
@@ -69,10 +79,12 @@ function leesLid(d) {
     reeks: heel(deel.reeks) ? deel.reeks : 0
   };
 }
+// De algemene groep kan groot worden. Die haalt de app hooguit elke vijf minuten op, met een grens aan het aantal leden.
 async function haalGroep() {
-  if (!G.groep || !A.uid || groepHaalt) return;
-  const id = G.groep.id;
+  const id = groepNu()?.id, vers = id === ALGEMEEN.id && Date.now() - groepStanden[id]?.tijd < 3e5;
+  if (!id || !A.uid || groepHaalt || vers) return;
   groepHaalt = true;
+  const s = sessie;
   try {
     const leden = [];
     let volgende = '';
@@ -80,14 +92,15 @@ async function haalGroep() {
       const d = await db(`/groepen/${id}/leden?pageSize=100${volgende && '&pageToken=' + encodeURIComponent(volgende)}`);
       leden.push(...(d.documents || []).map(leesLid));
       volgende = d.nextPageToken || '';
-    } while (volgende);
-    if (G.groep?.id === id) {
-      groepStand = { id, tijd: Date.now(), leden };
+    } while (volgende && leden.length < 300);
+    if (s === sessie && mijnGroepen().some(g => g.id === id)) {
+      groepStanden[id] = { tijd: Date.now(), leden };
       groepFout = false;
-      opslag.schrijf('groep', groepStand).catch(() => {});
+      opslag.schrijf('groep', groepStanden).catch(() => {});
     }
   } catch { groepFout = true; }
   groepHaalt = false;
+  if (s === sessie && groepNu() && groepNu().id !== id) haalGroep();   // Je koos intussen de andere groep.
   if ((trainMenu === 'groep' || tab === 'groep') && !document.activeElement?.matches('input,textarea,select')) teken();
 }
 
@@ -100,7 +113,7 @@ const zoekBij = (lijst, o) => lijst.find(x => zelfdeNaam(x.naam, o.naam)) || (/^
 
 // Iedereen in de groep die deze oefening deed, de zwaarste set bovenaan.
 function iedereen() {
-  const anderen = (groepStand?.id === G.groep.id ? groepStand.leden : []).filter(l => l.uid !== A.uid);
+  const anderen = (standNu()?.leden || []).filter(l => l.uid !== A.uid);
   return [{ uid: A.uid, naam: groepsNaam(), ik: true, ...mijnDeel() }, ...anderen];
 }
 function groepBij(o, opRecord) {
@@ -115,16 +128,17 @@ function setsKort({ sets: L, eigen }) {
   return gelijk ? L.map(s => s.reps).join(', ') + ' herhalingen' : L.map(los).join(', ');
 }
 
-const groepKnop = () => accountsAan && A.uid && G.groep ? `<button class="groepknop" data-doe="gOpen" aria-label="Zie wat je groep deed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6.2M18 14.5c2.2.8 3.5 2.8 3.5 5.5"/></svg>Groep</button>` : '';
+const groepKnop = () => accountsAan && A.uid && mijnGroepen().length ? `<button class="groepknop" data-doe="gOpen" aria-label="Zie wat je groep deed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6.2M18 14.5c2.2.8 3.5 2.8 3.5 5.5"/></svg>Groep</button>` : '';
 
 // Het blad dat tijdens een oefening omhoog komt.
-const standLijst = (lijst, opRecord) => `<ol class="stand">${lijst.map((l, i) => `<li class="${l.ik ? 'ik' : ''}"><i>${i + 1}</i><span><b>${l.ik ? 'Jij' : esc(l.naam)}</b><small>${dagenTerug(l.dag)}</small></span>
+const kopEnIk = lijst => lijst.map((l, i) => ({ ...l, plek: i + 1 })).filter(l => l.plek <= 10 || l.ik);   // De beste tien, en jijzelf.
+const standLijst = (lijst, opRecord) => `<ol class="stand">${kopEnIk(lijst).map(l => `<li class="${l.ik ? 'ik' : ''}"><i>${l.plek}</i><span><b>${l.ik ? 'Jij' : esc(l.naam)}</b><small>${dagenTerug(l.dag)}</small></span>
       <span class="keer"><strong>${l.keer.eigen && !l.beste.kg ? l.beste.reps + ' keer' : kilo(l.beste.kg, l.keer.eigen)}</strong><small>${opRecord ? (l.keer.eigen && !l.beste.kg ? 'zonder extra gewicht' : `${l.beste.reps} ${l.beste.reps === 1 ? 'herhaling' : 'herhalingen'}`) : setsKort(l.keer)}</small></span></li>`).join('')}</ol>`;
 function groepBlad() {
   const id = nuOefening().oefening, lijst = groepBij({ id, naam: G.oefeningen[id].naam }), anderen = lijst.some(l => !l.ik);
-  const stand = groepHaalt ? 'Bezig met ophalen...' : groepFout ? (groepStand?.id === G.groep.id ? `Geen verbinding. Stand van ${new Date(groepStand.tijd).toLocaleString('nl-NL', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` : 'Ophalen lukt nu niet.') : '';
+  const stand = groepHaalt ? 'Bezig met ophalen...' : groepFout ? (standNu() ? `Geen verbinding. Stand van ${new Date(standNu().tijd).toLocaleString('nl-NL', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` : 'Ophalen lukt nu niet.') : '';
   return `<button class="naast donker" data-doe="gDicht" aria-label="Sluiten"></button><section class="blad" role="dialog" aria-modal="true" aria-labelledby="bladkop">
-    <div class="rij"><span class="mut">${esc(G.groep.naam)}</span><button class="link" id="bladdicht" data-doe="gDicht">Sluiten</button></div>
+    <div class="rij"><span class="mut">${esc(groepNu().naam)}</span><button class="link" id="bladdicht" data-doe="gDicht">Sluiten</button></div>${G.groep && G.algemeen ? groepWissel() : ''}
     <h2 id="bladkop">${esc(G.oefeningen[id].naam)}</h2>
     ${standLijst(lijst)}
     ${anderen || groepHaalt || groepFout ? '' : '<p class="mut">Nog niemand anders in je groep deed deze oefening.</p>'}
@@ -155,7 +169,7 @@ function vergelijkBlok() {
     <div><p class="mut">Totaal getild door de groep</p><p class="groot samen">${groot(samen)} kg</p><p class="mut">Alle sets van iedereen opgeteld, uit ${keer} ${keer === 1 ? 'training' : 'trainingen'}.</p></div>
     <h2 class="ruim">Ranglijst</h2>
     <div class="keus vier" role="group" aria-label="Wat wil je vergelijken">${Object.entries(MATEN).map(([k, x]) => `<button data-doe="gMaat" data-w="${k}" aria-pressed="${k === groepMaat}">${x.knop}</button>`).join('')}</div>
-    <ol class="rang">${lijst.map(l => `<li class="${l.ik ? 'ik' : ''}"><div class="rij"><b>${l.ik ? 'Jij' : esc(l.naam)}</b><span>${m.tekst(l.w)}</span></div><div class="staaf"><svg width="${l.w / hoogste * 100}%" height="8" aria-hidden="true"><rect width="100%" height="8" rx="4"/></svg></div><small>${laatst(l) ? `Laatst getraind: ${dagenTerug(laatst(l))}` : 'Nog niet getraind'}</small></li>`).join('')}</ol>
+    <ol class="rang">${kopEnIk(lijst).map(l => `<li class="${l.ik ? 'ik' : ''}"><div class="rij"><b>${l.plek}. ${l.ik ? 'Jij' : esc(l.naam)}</b><span>${m.tekst(l.w)}</span></div><div class="staaf"><svg width="${l.w / hoogste * 100}%" height="8" aria-hidden="true"><rect width="100%" height="8" rx="4"/></svg></div><small>${laatst(l) ? `Laatst getraind: ${dagenTerug(laatst(l))}` : 'Nog niet getraind'}</small></li>`).join('')}</ol>
     <p class="mut klein13">${m.uitleg}${groepMaat === 'reeks' ? '' : groepWeken === 1 ? ' Vanaf maandag.' : ' Deze week en de drie ervoor.'}</p></div>`;
 }
 // Alle oefeningen die iemand in de groep deed. Wat de meeste mensen deden, staat bovenaan.
@@ -182,19 +196,24 @@ function groepScherm() {
   const fout = groepMelding ? `<p role="alert">${esc(groepMelding)}</p>` : '';
   if (!A.uid || A.verlopen) return `${kop('', 'Train samen')}<div class="pad"><p class="mut">Word lid van een groep en zie tijdens elke oefening wat de anderen de laatste keer deden. Daar heb je een account voor nodig.</p>
     ${A.uid ? '' : '<button class="go" data-doe="aMaak">Account maken</button>'}<button class="${A.uid ? 'go' : 'alt'}" data-doe="aInlog">Inloggen</button></div>`;
-  if (!G.groep) return `${kop('', 'Train samen')}<div class="pad">
-    <label class="mut">Je naam in de groep<input class="veld" id="gik" maxlength="20" autocomplete="given-name" value="${esc(groepVeld.ik ?? (G.naam || '').slice(0, 20))}"></label>${fout}
-    <h2 class="ruim">Lid worden</h2><input class="veld code" id="gcode" aria-label="Code van de groep" placeholder="Code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(groepVeld.code)}">
+  const naam = G.naam ? '' : `<label class="mut">Je naam in de groep<input class="veld" id="gik" maxlength="20" autocomplete="name" value="${esc(groepVeld.ik ?? '')}"></label>`;
+  const ziet = '<p class="mut">De groep ziet je naam, je totalen per week en per oefening je record en je laatste keer. Je schema\'s en de rest blijven privé.</p>';
+  const uit = groepNu(), algemeen = keuzeNu() === 'algemeen';
+  const boven = `${uit ? kop(algemeen ? 'Alle gebruikers' : 'Jouw groep', esc(uit.naam)) : kop('', 'Train samen')}<div class="pad wissel">${groepWissel()}</div>`;
+  if (!uit && algemeen) return `${boven}<div class="pad">${naam}${fout}<p>Vergelijk jezelf met iedereen die TrainClub gebruikt en ook lid is geworden.</p>
+    <button class="go" data-doe="gAlgemeen" ${groepBezig ? 'disabled' : ''}>${groepBezig ? 'Even geduld...' : 'Lid worden'}</button>${ziet}</div>`;
+  if (!uit) return `${boven}<div class="pad">${naam}${fout}
+    <h2>Lid worden</h2><input class="veld code" id="gcode" aria-label="Code van de groep" placeholder="Code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(groepVeld.code)}">
     <button class="go" data-doe="gWord" ${groepBezig ? 'disabled' : ''}>${groepBezig ? 'Even geduld...' : 'Lid worden'}</button>
     <h2 class="ruim">Zelf beginnen</h2><input class="veld" id="gnaam" aria-label="Naam van je groep" placeholder="Naam van je groep" maxlength="30" autocomplete="off" value="${esc(groepVeld.naam)}">
-    <button class="alt" data-doe="gMaak" ${groepBezig ? 'disabled' : ''}>Groep maken</button>
-    <p class="mut">De groep ziet je naam, je totalen per week en per oefening je record en je laatste keer. Je schema's en de rest blijven privé.</p></div>`;
-  return `${kop('Jouw groep', esc(G.groep.naam))}${vergelijkBlok()}${oefeningBlok()}<div class="pad">
+    <button class="alt" data-doe="gMaak" ${groepBezig ? 'disabled' : ''}>Groep maken</button>${ziet}</div>`;
+  return `${boven}${vergelijkBlok()}${oefeningBlok()}<div class="pad">
     ${groepFout ? '<p class="mut">Ophalen lukt nu niet. Je ziet de laatst bekende stand.</p>' : ''}
-    <h2 class="ruim">Uitnodigen</h2><p class="groepcode" aria-label="Code van de groep">${toonCode(G.groep.id)}</p>
-    <button class="go" data-doe="gDeel">Uitnodiging delen</button>
+    ${algemeen ? '' : `<h2 class="ruim">Uitnodigen</h2><p class="groepcode" aria-label="Code van de groep">${toonCode(uit.id)}</p>
+    <button class="go" data-doe="gDeel">Uitnodiging delen</button>`}
     <button class="alt" data-doe="gVerlaat" ${groepBezig ? 'disabled' : ''}>${zekerVerlaat ? 'Zeker weten? Tik nog een keer' : 'Groep verlaten'}</button></div>`;
 }
+const groepWissel = () => `<div class="keus" role="group" aria-label="Welke groep"><button data-doe="gKies" data-w="eigen" aria-pressed="${keuzeNu() === 'eigen'}">Vrienden</button><button data-doe="gKies" data-w="algemeen" aria-pressed="${keuzeNu() === 'algemeen'}">Iedereen</button></div>`;
 
 // Regelt alles rond maken, lid worden en verlaten: één tegelijk, met een duidelijke melding als het misgaat.
 async function groepKlus(klus) {
@@ -215,29 +234,37 @@ async function zetGroep(id, naam, ik, extra = []) {
   const tekst = tekstVan(mijnDeel());
   await schrijfOnline([...extra, lidSchrijf(id, ik, tekst)]);
   G.naam ||= ik;
-  G.groep = { id, naam };
+  if (id === ALGEMEEN.id) G.algemeen = true; else G.groep = { id, naam };
+  groepKeuze = id === ALGEMEEN.id ? 'algemeen' : 'eigen';
   groepVeld = { code: '', naam: '', ik: null };
-  groepStand = null;
-  A.gedeeld = hash(id + ik + tekst);
+  delete groepStanden[id];
+  A.gedeeld = { ...Object(A.gedeeld), [id]: hash(id + ik + tekst) };
   await bewaarAccount();
   accountNu();
   haalGroep();
 }
-async function verlaatGroep() {
-  if (!G.groep) return;
-  const { id } = G.groep, leden = (await db(`/groepen/${id}/leden?pageSize=2&mask.fieldPaths=naam`)).documents || [], groep = await db(`/groepen/${id}`).catch(e => { if (e.code !== 'NOT_FOUND') throw e; });
-  const alleen = leden.every(d => docId(d) === A.uid) && groep?.fields.eigenaar.stringValue === A.uid;
+async function verlaatGroep({ id }) {
+  let alleen = false;
+  if (id !== ALGEMEEN.id) {
+    const leden = (await db(`/groepen/${id}/leden?pageSize=2&mask.fieldPaths=naam`)).documents || [], groep = await db(`/groepen/${id}`).catch(e => { if (e.code !== 'NOT_FOUND') throw e; });
+    alleen = leden.every(d => docId(d) === A.uid) && groep?.fields.eigenaar.stringValue === A.uid;
+  }
   await schrijfOnline([{ delete: `${DOCS}/groepen/${id}/leden/${A.uid}` }, ...(alleen ? [{ delete: `${DOCS}/groepen/${id}` }] : [])]);
-  delete G.groep;
-  delete A.gedeeld;
-  groepStand = null;
-  opslag.schrijf('groep', null).catch(() => {});
+  if (id === ALGEMEEN.id) delete G.algemeen; else delete G.groep;
+  if (A.gedeeld) delete A.gedeeld[id];
+  delete groepStanden[id];
+  opslag.schrijf('groep', groepStanden).catch(() => {});
   await bewaarAccount();
 }
 
 Object.assign(DOE, {
   gOpen() { trainMenu = 'groep'; haalGroep(); },
   gDicht() { trainMenu = null; },
+  gKies(b) { groepKeuze = b.dataset.w; groepMelding = ''; groepFout = false; groepOefening = null; haalGroep(); },
+  gAlgemeen() {
+    groepKlus(async () => { await zetGroep(ALGEMEEN.id, ALGEMEEN.naam, pakNaam()); toast('Je doet mee met iedereen'); });
+    return false;
+  },
   gWeken(b) { groepWeken = +b.dataset.w; },
   gMaat(b) { groepMaat = b.dataset.w; },
   gRecord() { groepRecord = true; },
@@ -265,7 +292,7 @@ Object.assign(DOE, {
   gVerlaat() {
     if (!zekerVerlaat) { zekerVerlaat = true; return; }
     zekerVerlaat = false;
-    groepKlus(async () => { await verlaatGroep(); accountNu(); toast('Je hebt de groep verlaten'); });
+    groepKlus(async () => { await verlaatGroep(groepNu()); accountNu(); toast('Je hebt de groep verlaten'); });
     return false;
   },
   gDeel() {
