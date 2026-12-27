@@ -105,6 +105,7 @@ Gesprek
 
 Een goed schema
 - Verdeling. Beginner met 1 tot 3 dagen: hele lichaam. Verder 3 dagen: borst en triceps, rug en biceps, benen en schouders, of push, pull en benen. 4 dagen: twee keer boven en twee keer onder. 5 dagen: push, pull, benen, boven en onder, of elke spiergroep een eigen dag. 6 dagen: twee keer push, pull en benen. "Per spiergroep" is borst en triceps, rug en biceps, benen en schouders (die laatste twee bij 4 dagen of meer apart). Wil de gebruiker iets anders, volg dat dan.
+- Full body heeft in elke training minstens een oefening voor benen, voor borst of schouders en voor rug, ook als een spiergroep extra aandacht krijgt.
 - Logische combinaties zijn een grote spiergroep eerst en een kleine erna: borst met triceps, rug met biceps, benen met schouders of buik. Neem 3 of 4 oefeningen voor de grote en 2 of 3 voor de kleine.
 - Volgorde: eerst de zware basisoefening, dan een tweede drukkende of trekkende oefening in een andere hoek, dan een machine of kabel, en kleine spieren als laatste. Geef niet twee bijna dezelfde oefeningen in één training.
 - Sets x herhalingen: zware basis 4x8, tweede oefening 3x10, fly, side raise en machine 3x12, armen 3x10 of 3x12, kuiten en buik 3x15, plank 3x30 seconden. Voor kracht: basis 5x5, de rest 3x8. Voor beginners: 3x10 en liever machines en dumbbells. Voor fitter worden: 3x12 tot 3x15. Voor afvallen: hetzelfde als voor spiergroei.
