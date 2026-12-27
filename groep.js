@@ -263,8 +263,8 @@ function neemVanVriend(l, s) {
 
 // De keuze tussen je groepen. Tijdens een oefening staan er alleen groepen waar je in zit.
 function groepWissel(alleenMijn) {
-  const vrienden = mijnVrienden(), knop = (w, t, uitleg) => `<button data-doe="gKies" data-w="${esc(w)}" aria-pressed="${keuzeNu() === w}" ${uitleg ? `aria-label="${uitleg}"` : ''}>${esc(t)}</button>`;
-  return `<div class="groepen" role="group" aria-label="Welke groep">${vrienden.map(g => knop(g.id, g.naam)).join('')}${alleenMijn || vrienden.length ? '' : knop('nieuw', 'Vrienden')}${!alleenMijn || G.algemeen ? knop('algemeen', 'Iedereen') : ''}${!alleenMijn && vrienden.length ? knop('nieuw', '+', 'Nog een groep') : ''}</div>`;
+  const vrienden = mijnVrienden(), knop = (w, t) => `<button data-doe="gKies" data-w="${esc(w)}" aria-pressed="${keuzeNu() === w}">${esc(t)}</button>`;
+  return `<div class="groepen" role="group" aria-label="Welke groep">${vrienden.map(g => knop(g.id, g.naam)).join('')}${alleenMijn || vrienden.length ? '' : knop('nieuw', 'Vrienden')}${!alleenMijn || G.algemeen ? knop('algemeen', 'Iedereen') : ''}${!alleenMijn && vrienden.length ? knop('nieuw', '+ Groep') : ''}</div>`;
 }
 
 // Regelt alles rond maken, lid worden en verlaten: één tegelijk, met een duidelijke melding als het misgaat.

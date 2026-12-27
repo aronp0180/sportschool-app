@@ -110,7 +110,6 @@ h1{font-size:46px;line-height:1.1}h2{font-size:25px;line-height:1.15}
 
 /* Account en groep */
 .mail{overflow-wrap:anywhere;color:var(--ink)}[role=alert]{color:var(--mark)}.ruim{margin-top:20px}
-.kopie{position:relative;color:var(--mut)}.kopie input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.kopie:focus-within{outline:3px solid var(--mark);outline-offset:2px}
 .uitleg{display:grid;gap:10px;font-size:15px}
 .veld.code{font-family:var(--sport);font-size:26px;letter-spacing:.08em;text-transform:uppercase}.veld.code::placeholder{color:#6a6a72}
 .groepcode{font-family:var(--sport);font-size:46px;letter-spacing:.06em;line-height:1.15;user-select:all;-webkit-user-select:all}
@@ -183,8 +182,10 @@ nav[hidden]{display:none}
 .blad .keus{margin:12px 0 18px;background:#000}
 
 /* Tip voor het beginscherm */
-.tip{display:flex;align-items:center;margin:8px 24px 4px;background:var(--soft);border-radius:18px}.tip button:first-child{flex:1;text-align:left;padding:12px 0 12px 16px}.tip b,.tip span{display:block}.tip b{font-weight:600}.tip span{font-size:14px}
-.tip button:last-child{flex:none;width:48px;height:48px;padding:0;display:grid;place-items:center;color:var(--mut)}.tip svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.tip{display:flex;align-items:center;margin:8px 12px 12px;background:var(--mark);color:var(--on);border-radius:22px}.tip button:first-child{flex:1;display:flex;align-items:center;gap:14px;text-align:left;padding:14px 0 14px 18px}.tip b,.tip small{display:block}.tip b{font-weight:600;font-size:17px;line-height:1.25}.tip small{font-size:14px}
+.tip button:last-child{flex:none;width:52px;height:52px;padding:0;display:grid;place-items:center}.tip svg{flex:none;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.tip button:last-child svg{width:20px;height:20px}
+.tip.komt{animation:balk .6s .3s cubic-bezier(.2,1.3,.4,1) both}
+@keyframes balk{from{transform:translateY(140%);opacity:0}}
 .tipknop{justify-self:center;padding:0 12px}
 @media(max-height:620px){.welkom:has(.tipknop) .pad{gap:9px}.welkom:has(.tipknop) svg:not(button svg){width:68px;margin-bottom:10px}}
 .doe{list-style:none;counter-reset:s;margin:16px 0;padding:0}.doe li{counter-increment:s;display:block;position:relative;padding:14px 0 14px 40px;border-top:1px solid #2c2c31}.doe li::before{content:counter(s);position:absolute;left:4px;font-family:var(--sport);font-size:22px;line-height:1.1;color:var(--mark)}.doe b{font-weight:600}
@@ -209,9 +210,15 @@ nav[hidden]{display:none}
 @keyframes s1{0%,24%{opacity:1}27%,98%{opacity:.4}to{opacity:1}}
 @keyframes s2{0%,24%{opacity:.4}27%,47%{opacity:1}50%,to{opacity:.4}}
 @keyframes s3{0%,47%{opacity:.4}50%,97%{opacity:1}to{opacity:.4}}
-@media(max-height:700px){.voordoen{width:200px}}
-@media(max-height:620px){.voordoen{width:158px;margin-top:8px}.blad:has(.voordoen) h2{font-size:30px}.doe.mee{margin:8px 0 6px}.mee li{padding-top:6px;padding-bottom:6px}.mee~.mut{font-size:14px}}
+@media(max-height:760px){.voordoen{width:180px}}
+@media(max-height:620px){.voordoen{width:140px;margin-top:8px}.doe.mee{margin:8px 0 6px}.mee li{padding-top:5px;padding-bottom:5px}.mee~.mut{font-size:14px}.blad.tipblad h2{font-size:27px}}
 @media(prefers-reduced-motion:reduce){.voordoen{display:none}.mee li{animation:none;opacity:1}}
+.tipblad{max-height:94%;padding-top:26px}.tipblad h2{font-size:34px;text-align:center}.tipblad .alt{margin-top:14px}.tipblad>.mut{text-align:center;font-size:15px}
+@media(max-height:520px){.tipblad .voordoen{width:112px}.tipblad>.mut{display:none}.tipblad{padding-top:18px}}
+.tipblad.komt{animation:komt .5s cubic-bezier(.2,.9,.3,1)}.naast.komt{animation:donker .4s ease-out}
+@keyframes komt{from{transform:translate(-50%,100%)}}
+@keyframes donker{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){.tipblad.komt,.naast.komt,.tip.komt{animation:none}}
 
 /* Schema's delen met je vriendengroep */
 .deelt{font-size:14px;margin-top:6px}.deelt:not(.mut){color:var(--mark)}
