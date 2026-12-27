@@ -1,7 +1,7 @@
 // Scherm "Trainen": training kiezen, sets afvinken en opslaan.
 // G.bezig is de training die nu loopt. Die wordt na elke tik bewaard, dus je kunt de app altijd afsluiten.
 let klaar = null, zekerSet = null, zekerWeg = false, slaatOp = false, volgers = [];
-let trainMenu = null, zekerOver = false;   // trainMenu: null, 'menu' of 'kies'
+let trainMenu = null, zekerOver = false;   // trainMenu: null, 'menu', 'kies' of 'reeks'
 
 const dagSleutel = d => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
 const dagVan = s => { const [j, m, d] = s.split('-'); return new Date(j, m - 1, d); };
@@ -108,7 +108,7 @@ function setScherm() {
 
 function menuBlok() {
   const it = nuOefening(), n = it.sets.filter(s => s.klaar).length;
-  return `<button class="naast" data-doe="tMenu" aria-label="Menu sluiten"></button><div class="menu">${it.over ? '' : `<button data-doe="tOver">${zekerOver ? `Zeker weten? Je ${n} ${n === 1 ? 'set vervalt' : 'sets vervallen'}` : 'Deze overslaan'}</button>`}<button data-doe="tKies">Oefening toevoegen</button></div>`;
+  return `<button class="naast" data-doe="tMenu" aria-label="Menu sluiten"></button><div class="menu">${it.over ? '' : `<button data-doe="tOver">${zekerOver ? `Zeker weten? Je ${n} ${n === 1 ? 'set vervalt' : 'sets vervallen'}` : 'Deze overslaan'}</button>`}<button data-doe="tReeks">Gewichtenreeks</button><button data-doe="tKies">Oefening toevoegen</button></div>`;
 }
 const kiesTrainLijst = () => kiesLijst(G.bezig, 'tVoeg', 'tEigen');
 function kiesTrainScherm() {
@@ -137,7 +137,7 @@ function pasMaten() {
   }
 }
 
-const trainScherm = () => !G.bezig ? startScherm() : trainMenu === 'kies' ? kiesTrainScherm() : G.bezig.afronden ? afrondScherm() : setScherm();
+const trainScherm = () => !G.bezig ? startScherm() : trainMenu === 'kies' ? kiesTrainScherm() : trainMenu === 'reeks' ? reeksScherm() : G.bezig.afronden ? afrondScherm() : setScherm();
 
 // Een nieuw gewicht geldt ook voor de volgende sets die op hetzelfde gewicht stonden.
 function zoekVolgers() {
@@ -173,7 +173,7 @@ Object.assign(DOE, {
   tSet(b) { G.bezig.set = +b.dataset.w; },
   tStap(b) {
     const s = nuSet(), d = +b.dataset.d;
-    if (b.dataset.v === 'kg') { zoekVolgers(); zetGewicht(grens((s.kg ?? 0) + d * G.oefeningen[nuOefening().oefening].stap, 0, 999)); }
+    if (b.dataset.v === 'kg') { zoekVolgers(); zetGewicht(volgendGewicht(reeksVan(nuOefening().oefening), s.kg ?? 0, d)); }
     else s.reps = s.reps === null ? 10 : grens(s.reps + d, 1, 200);
   },
   tKlaar() {

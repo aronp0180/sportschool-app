@@ -151,3 +151,5 @@ h1{font-size:46px;line-height:1.1}h2{font-size:25px;line-height:1.15}
 @keyframes tekst{from{transform:translateY(110%)}}
 @keyframes welkom-weg{to{opacity:0}}
 @media(prefers-reduced-motion:reduce){#welkom :is(rect,g,span){animation:none!important}}
+.soorten{gap:4px}.soorten button{min-height:52px;padding:0 8px}
+.stappen{display:flex;flex-wrap:wrap;gap:8px}.stappen button{min-width:60px;min-height:52px;padding:0 16px;border-radius:26px;background:var(--soft);font-weight:600;font-variant-numeric:tabular-nums}.stappen button[aria-pressed=true]{background:var(--ink);color:var(--on)}
