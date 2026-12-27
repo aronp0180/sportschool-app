@@ -161,7 +161,7 @@ h1{font-size:46px;line-height:1.1}h2{font-size:25px;line-height:1.15}
 .voorstel summary{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;cursor:pointer;list-style:none}.voorstel summary::-webkit-details-marker{display:none}.voorstel summary h2{margin:0}.voorstel summary span::after{content:' +'}.voorstel [open] summary span::after{content:' −'}.vraagkop{min-height:44px}#ctekst{field-sizing:content;max-height:130px}
 .voorstel .item:first-child{padding-top:4px}.voorstel .go{margin-top:16px}.voorstel>.mut{margin-top:12px}
 /* Compacter dan de rest van de app, zodat het schema de aandacht krijgt. */
-.chat{font-size:15px}.chat .top h1{font-size:30px}.chat h2{font-size:20px}.chat .bel{padding:9px 14px;border-radius:18px}.chat .vraagkop{min-height:36px}
+.chat{font-size:15px}.chat .top h1{font-size:36px}.chat h2{font-size:20px}.chat .bel{padding:9px 14px;border-radius:18px}.chat .vraagkop{min-height:36px}
 .chat .ideeen{gap:6px}.chat .ideeen button{min-height:44px;padding:6px 16px;border-radius:22px}.chat .ideeen.kort button{min-width:44px}
 .chat #gesprek :is(.go,.alt){width:auto;min-height:44px;padding:6px 22px;border-radius:22px;font-size:16px;justify-self:start}.chat #gesprek .alt{font-size:15px}
 .chat .voorstel .item{padding:6px 0}.chat .voorstel .regel{padding-top:3px}.chat .voorstel .go{margin-top:12px}
