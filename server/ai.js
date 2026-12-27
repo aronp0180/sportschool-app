@@ -5,7 +5,7 @@
 const APP = 'https://aronp0180.github.io', PROJECT = 'gym-app-6424d';
 const MODEL = 'gemini-3.5-flash-lite';
 const PRIJS_IN = 0.30, PRIJS_UIT = 2.50;   // Dollar per miljoen tokens (stukjes tekst). Controleer dit als je MODEL verandert.
-const MAX_PER_MAAND = 5;                   // Dollar per maand, voor iedereen samen. Daarna stopt de chat tot de volgende maand.
+const MAX_PER_MAAND = 25;                  // Dollar per maand, voor iedereen samen. Daarna stopt de chat tot de volgende maand.
 const PER_PERSOON = 30, SAMEN = 200;       // Vragen per dag.
 const OPZIJ = 15000;                       // Zoveel miljoenste dollar staat per vraag klaar, meer dan een vraag kan kosten.
 const SLEUTELS = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
