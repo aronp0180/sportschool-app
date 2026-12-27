@@ -11,7 +11,8 @@ const schermen = {
   trainen: trainScherm,
   schemas: schemaScherm,
   groep: groepScherm,
-  dashboard: dashboardScherm
+  dashboard: dashboardScherm,
+  account: accountPagina
 };
 
 let vorigScherm = '';
@@ -74,6 +75,7 @@ document.addEventListener('click', e => {
     klaar = null; trainMenu = null; groepMelding = '';
     if (accScherm && !accBezig) { DOE.aSluit(); accScherm = null; }
     if (b.dataset.tab === tab) { DOE.terug(); scherm.kiezen = false; }
+    if (b.dataset.tab === 'account' && tab !== 'account') vanTab = tab;
     tab = b.dataset.tab;
     teken();
     if (tab === 'groep') haalGroep();
