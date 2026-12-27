@@ -1,4 +1,5 @@
 // Groepen: je deelt per oefening je laatste keer en je record, en je totalen per week. Losse trainingen deel je niet.
+// Je vriendengroep ziet ook je schema's, behalve die waarbij je delen hebt uitgezet. De groep Iedereen ziet nooit schema's.
 // De code van een groep is ook de plek in de database. Zonder code is een groep niet te vinden.
 const CODETEKENS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // Zonder I, L, O, 0 en 1, want die lijken op elkaar.
 // Naast een eigen groep kun je lid zijn van de algemene groep, met iedereen die dat wil. Die plek is langer dan een code, dus je komt er alleen met de knop.
@@ -39,7 +40,9 @@ function mijnWeken() {
   for (let i = lijst.length - 1; i >= 0 && lijst[i] === maandagVan(dagVan(lijst.at(-1)), reeks); i--) reeks++;
   return { weken: Object.fromEntries(lijst.slice(-5).map(w => [w, { ...weken[w], kg: Math.round(weken[w].kg) }])), reeks };
 }
-const mijnDeel = () => ({ laatste: mijnOverzicht(), ...mijnWeken() });
+// Startgewichten gaan niet mee, want die zijn voor iedereen anders.
+const mijnGedeeldeSchemas = () => G.schemas.filter(s => !s.prive && s.items.length).map(s => ({ id: s.id, naam: s.naam, items: s.items.map(i => ({ id: i.oefening, naam: G.oefeningen[i.oefening].naam, sets: i.sets, reps: i.reps })) }));
+const mijnDeel = id => ({ laatste: mijnOverzicht(), ...mijnWeken(), ...(id && id !== ALGEMEEN.id ? { schemas: mijnGedeeldeSchemas() } : {}) });
 
 // Per oefening de sets van de laatste keer, en je record.
 function mijnOverzicht() {
@@ -57,7 +60,7 @@ const lidSchrijf = (id, naam, tekst) => ({ update: { name: `${DOCS}/groepen/${id
 async function deelMetGroep() {
   const naam = groepsNaam(), s = sessie;
   for (const { id } of mijnGroepen()) {
-    const tekst = tekstVan(mijnDeel()), h = hash(id + naam + tekst);
+    const tekst = tekstVan(mijnDeel(id)), h = hash(id + naam + tekst);
     if (A.gedeeld?.[id] === h) continue;
     try {
       await schrijfOnline([lidSchrijf(id, naam, tekst)]);
@@ -76,12 +79,16 @@ function leesLid(d) {
       && Array.isArray(x.sets) && x.sets.length && x.sets.length < 50 && x.sets.every(s => goedGetal(s?.kg) && goedGetal(s.reps))
       && goedGetal(x.top?.kg) && goedGetal(x.top.reps) && /^\d{4}-\d\d-\d\d$/.test(x.top.datum)),
     weken: Object.fromEntries(Object.entries(deel.weken || {}).filter(([w, x]) => /^\d{4}-\d\d-\d\d$/.test(w) && heel(x?.n) && heel(x.kg) && heel(x.r)).slice(-5)),
-    reeks: heel(deel.reeks) ? deel.reeks : 0
+    reeks: heel(deel.reeks) ? deel.reeks : 0,
+    schemas: (Array.isArray(deel.schemas) ? deel.schemas : []).filter(s => s && goedId(s.id) && typeof s.naam === 'string' && Array.isArray(s.items) && s.items.length && s.items.length < 50
+      && s.items.every(i => i && goedId(i.id) && typeof i.naam === 'string' && i.naam.trim() && heel(i.sets) && i.sets > 0 && i.sets <= 10 && heel(i.reps) && i.reps <= 50)).slice(0, 30)
   };
 }
 // De algemene groep kan groot worden. Die haalt de app hooguit elke vijf minuten op, met een grens aan het aantal leden.
+// Op het scherm Schema's gaat het altijd om je vriendengroep.
+const groepDoel = () => tab === 'schemas' ? G.groep : groepNu();
 async function haalGroep() {
-  const id = groepNu()?.id, vers = id === ALGEMEEN.id && Date.now() - groepStanden[id]?.tijd < 3e5;
+  const id = groepDoel()?.id, vers = id === ALGEMEEN.id && Date.now() - groepStanden[id]?.tijd < 3e5;
   if (!id || !A.uid || groepHaalt || vers) return;
   groepHaalt = true;
   const s = sessie;
@@ -100,8 +107,8 @@ async function haalGroep() {
     }
   } catch { groepFout = true; }
   groepHaalt = false;
-  if (s === sessie && groepNu() && groepNu().id !== id) haalGroep();   // Je koos intussen de andere groep.
-  if ((trainMenu === 'groep' || tab === 'groep') && !document.activeElement?.matches('input,textarea,select')) teken();
+  if (s === sessie && groepDoel() && groepDoel().id !== id) haalGroep();   // Je koos intussen de andere groep.
+  if ((trainMenu === 'groep' || tab === 'groep' || scherm.groep) && !document.activeElement?.matches('input,textarea,select')) teken();
 }
 
 const dagenTerug = datum => {
@@ -197,8 +204,8 @@ function groepScherm() {
   if (!A.uid || A.verlopen) return `${kop('', 'Train samen')}<div class="pad"><p class="mut">Word lid van een groep en zie tijdens elke oefening wat de anderen de laatste keer deden. Daar heb je een account voor nodig.</p>
     ${A.uid ? '' : '<button class="go" data-doe="aMaak">Account maken</button>'}<button class="${A.uid ? 'go' : 'alt'}" data-doe="aInlog">Inloggen</button></div>`;
   const naam = G.naam ? '' : `<label class="mut">Je naam in de groep<input class="veld" id="gik" maxlength="20" autocomplete="name" value="${esc(groepVeld.ik ?? '')}"></label>`;
-  const ziet = '<p class="mut">De groep ziet je naam, je totalen per week en per oefening je record en je laatste keer. Je schema\'s en de rest blijven privé.</p>';
   const uit = groepNu(), algemeen = keuzeNu() === 'algemeen';
+  const ziet = `<p class="mut">De groep ziet je naam, je totalen per week en per oefening je record en je laatste keer. ${algemeen ? "Je schema's en de rest blijven privé." : "Ook je schema's worden gedeeld. Dat kun je per schema uitzetten."}</p>`;
   const boven = `${uit ? kop(algemeen ? 'Alle gebruikers' : 'Jouw groep', esc(uit.naam)) : kop('', 'Train samen')}<div class="pad wissel">${groepWissel()}</div>`;
   if (!uit && algemeen) return `${boven}<div class="pad">${naam}${fout}<p>Vergelijk jezelf met iedereen die TrainClub gebruikt en ook lid is geworden.</p>
     <button class="go" data-doe="gAlgemeen" ${groepBezig ? 'disabled' : ''}>${groepBezig ? 'Even geduld...' : 'Lid worden'}</button>${ziet}</div>`;
@@ -213,6 +220,29 @@ function groepScherm() {
     <button class="go" data-doe="gDeel">Uitnodiging delen</button>`}
     <button class="alt" data-doe="gVerlaat" ${groepBezig ? 'disabled' : ''}>${zekerVerlaat ? 'Zeker weten? Tik nog een keer' : 'Groep verlaten'}</button></div>`;
 }
+// Scherm "Uit je groep": de schema's die je vrienden delen. Met één tik zet je er een kopie van bij je eigen schema's.
+const vanWie = (l, s) => l.uid + '/' + s.id;
+function vriendenSchemas() {
+  const kop = `<div class="top"><div class="rij"><span class="mut">${G.groep ? esc(G.groep.naam) : 'Vrienden'}</span><button class="link" data-doe="terug">Terug</button></div><h1>Uit je groep</h1></div>`;
+  if (!G.groep) return `${kop}<div class="pad"><p class="mut">Je zit nog niet in een vriendengroep. Daarin zie je elkaars schema's.</p><button class="go" data-doe="vGroep">Naar Groep</button></div>`;
+  const leden = (groepStanden[G.groep.id]?.leden || []).filter(l => l.uid !== A.uid && l.schemas?.length);
+  const stand = groepHaalt ? 'Bezig met ophalen...' : groepFout ? `Ophalen lukt nu niet.${leden.length ? ' Je ziet de laatst bekende stand.' : ''}` : leden.length ? '' : "Je vrienden delen nog geen schema's.";
+  return `${kop}<div class="pad">${leden.map(l => `<h2 class="kop">${esc(l.naam)}</h2>${l.schemas.map(s => {
+    const al = G.schemas.some(x => x.van === vanWie(l, s));
+    return `<div class="item"><div class="rij"><div><b class="lid">${esc(s.naam)}</b></div><button class="alt klein" data-doe="vNeem" data-w="${esc(vanWie(l, s))}" aria-label="${esc(s.naam)} van ${esc(l.naam)} ${al ? 'is toegevoegd' : 'toevoegen'}" ${al ? 'disabled' : ''}>${al ? 'Toegevoegd' : 'Toevoegen'}</button></div>
+      <p class="mut">${s.items.map(i => `${esc(i.naam)} ${i.sets} × ${reps(i.reps)}`).join(', ')}</p></div>`;
+  }).join('')}`).join('')}<p class="mut" role="status">${stand}</p></div>`;
+}
+// Een kopie deel je niet vanzelf door, anders staat hetzelfde schema bij iedereen in de lijst.
+function neemVanVriend(l, s) {
+  const bezet = n => G.schemas.some(x => zelfdeNaam(x.naam, n)), basis = s.naam.trim().slice(0, 30) || 'Training';
+  let naam = basis;
+  for (let i = 1; bezet(naam); i++) { const erbij = ` (${l.naam.slice(0, 12)}${i > 1 ? ' ' + i : ''})`; naam = basis.slice(0, 30 - erbij.length) + erbij; }
+  const items = s.items.map(i => ({ oefening: !zoekOefening(i.naam) && VAST.has(i.id) ? neemOefening(i.id) : pakOefening(i.naam.trim().slice(0, 40)), sets: i.sets, reps: i.reps }));
+  G.schemas.push({ id: nieuwId(), naam, items, prive: true, van: vanWie(l, s) });
+  return naam;
+}
+
 const groepWissel = () => `<div class="keus" role="group" aria-label="Welke groep"><button data-doe="gKies" data-w="eigen" aria-pressed="${keuzeNu() === 'eigen'}">Vrienden</button><button data-doe="gKies" data-w="algemeen" aria-pressed="${keuzeNu() === 'algemeen'}">Iedereen</button></div>`;
 
 // Regelt alles rond maken, lid worden en verlaten: één tegelijk, met een duidelijke melding als het misgaat.
@@ -231,7 +261,7 @@ function pakNaam() {
   return ik;
 }
 async function zetGroep(id, naam, ik, extra = []) {
-  const tekst = tekstVan(mijnDeel());
+  const tekst = tekstVan(mijnDeel(id));
   await schrijfOnline([...extra, lidSchrijf(id, ik, tekst)]);
   G.naam ||= ik;
   if (id === ALGEMEEN.id) G.algemeen = true; else G.groep = { id, naam };
@@ -260,6 +290,12 @@ async function verlaatGroep({ id }) {
 Object.assign(DOE, {
   gOpen() { trainMenu = 'groep'; haalGroep(); },
   gDicht() { trainMenu = null; },
+  vOpen() { scherm.groep = true; groepFout = false; haalGroep(); },
+  vGroep() { scherm.groep = false; groepKeuze = 'eigen'; tab = 'groep'; },
+  vNeem(b) {
+    for (const l of groepStanden[G.groep.id].leden) for (const s of l.schemas) if (vanWie(l, s) === b.dataset.w) toast(`${neemVanVriend(l, s)} staat bij je schema's`);
+  },
+  vDeel() { const s = huidig(); if (s.prive) delete s.prive; else s.prive = true; },
   gKies(b) { groepKeuze = b.dataset.w; groepMelding = ''; groepFout = false; groepOefening = null; haalGroep(); },
   gAlgemeen() {
     groepKlus(async () => { await zetGroep(ALGEMEEN.id, ALGEMEEN.naam, pakNaam()); toast('Je doet mee met iedereen'); });
