@@ -17,7 +17,7 @@ const schermen = {
 
 let vorigScherm = '';
 function teken() {
-  const nu = [tab, scherm.open, scherm.kiezen, scherm.vertel, scherm.chat, !!scherm.voorstel, G.bezig?.nu, G.bezig?.afronden, trainMenu === 'kies', trainMenu === 'reeks', !!klaar, instellen, !!botsing, accScherm, G.groep?.id, A.uid, moetInloggen(), moetNaam()].join(), hoogte = $('#main').scrollTop;
+  const nu = [tab, scherm.open, scherm.kiezen, scherm.vertel, scherm.chat, !!scherm.voorstel, G.bezig?.nu, G.bezig?.afronden, trainMenu === 'kies', trainMenu === 'reeks', !!klaar, instellen, !!botsing, accScherm, groepNu()?.id, keuzeNu(), A.uid, moetInloggen(), moetNaam()].join(), hoogte = $('#main').scrollTop;
   $('#main').innerHTML = moetInloggen() ? startInlogScherm() : moetNaam() ? naamScherm() : schermen[tab]();
   $('#nav').hidden = moetInloggen() || moetNaam();
   $('#nieuw').innerHTML = nieuwBalk();
@@ -100,7 +100,8 @@ document.addEventListener('change', e => {
     A = accountsAan && await opslag.lees('account') || {};
     // Zijn de trainingen weg maar het account niet, haal dan alles opnieuw op.
     if (A.uid && !bewaard) A = { uid: A.uid, email: A.email, vernieuw: A.vernieuw, bekend: {} };
-    groepStand = await opslag.lees('groep') || null;
+    groepStanden = await opslag.lees('groep') || {};
+    if (groepStanden.leden) groepStanden = {};   // Zo bewaarde een oudere versie het.
     onlineStand = 'bezig';
   } catch { opslagFout = true; }
   teken();
