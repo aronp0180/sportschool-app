@@ -1,4 +1,4 @@
-// Groepen: je deelt per oefening je laatste keer en je record, en je totalen per week. Losse trainingen deel je niet.
+// Groepen: je deelt per oefening je laatste keer en je record, je totalen per week en de gewichtstappen die je zelf koos. Losse trainingen en schema's deel je niet.
 // De code van een groep is ook de plek in de database. Zonder code is een groep niet te vinden.
 const CODETEKENS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // Zonder I, L, O, 0 en 1, want die lijken op elkaar.
 let groepStand = null;           // { id, tijd, leden: [{ uid, naam, laatste }] }, ook bewaard voor als je geen bereik hebt
@@ -30,7 +30,9 @@ function mijnWeken() {
   for (let i = lijst.length - 1; i >= 0 && lijst[i] === maandagVan(dagVan(lijst.at(-1)), reeks); i--) reeks++;
   return { weken: Object.fromEntries(lijst.slice(-5).map(w => [w, { ...weken[w], kg: Math.round(weken[w].kg) }])), reeks };
 }
-const mijnDeel = () => ({ laatste: mijnOverzicht(), ...mijnWeken() });
+const mijnDeel = () => ({ laatste: mijnOverzicht(), ...mijnWeken(), stappen: mijnStappen() });
+// Alleen de oefeningen waarbij je zelf een gewichtenreeks koos.
+const mijnStappen = () => Object.entries(G.oefeningen).filter(([, o]) => o.reeks).map(([id, { naam, reeks }]) => ({ id, naam, reeks }));
 
 // Per oefening de sets van de laatste keer, en je record.
 function mijnOverzicht() {
@@ -62,11 +64,12 @@ function leesLid(d) {
   const deel = lees(d.fields?.laatste?.stringValue) || {}, lijst = deel.laatste, heel = n => Number.isInteger(n) && n >= 0 && n < 1e8;
   return {
     uid: docId(d), naam: String(d.fields?.naam?.stringValue || 'Naamloos').slice(0, 20),
-    laatste: (Array.isArray(lijst) ? lijst : []).filter(x => goedId(x?.id) && typeof x.naam === 'string' && /^\d{4}-\d\d-\d\d$/.test(x.datum)
+    laatste: (Array.isArray(lijst) ? lijst : []).filter(x => x && goedId(x.id) && typeof x.naam === 'string' && /^\d{4}-\d\d-\d\d$/.test(x.datum)
       && Array.isArray(x.sets) && x.sets.length && x.sets.length < 50 && x.sets.every(s => goedGetal(s?.kg) && goedGetal(s.reps))
       && goedGetal(x.top?.kg) && goedGetal(x.top.reps) && /^\d{4}-\d\d-\d\d$/.test(x.top.datum)),
     weken: Object.fromEntries(Object.entries(deel.weken || {}).filter(([w, x]) => /^\d{4}-\d\d-\d\d$/.test(w) && heel(x?.n) && heel(x.kg) && heel(x.r)).slice(-5)),
-    reeks: heel(deel.reeks) ? deel.reeks : 0
+    reeks: heel(deel.reeks) ? deel.reeks : 0,
+    stappen: (Array.isArray(deel.stappen) ? deel.stappen : []).filter(x => x && goedId(x.id) && typeof x.naam === 'string' && /^[a-z]+ [a-z\d.;]{1,400}$/.test(x.reeks) && leesReeks(x.reeks))
   };
 }
 async function haalGroep() {
@@ -88,7 +91,7 @@ async function haalGroep() {
     }
   } catch { groepFout = true; }
   groepHaalt = false;
-  if ((trainMenu === 'groep' || tab === 'groep') && !document.activeElement?.matches('input,textarea,select')) teken();
+  if ((trainMenu === 'groep' || trainMenu === 'reeks' || tab === 'groep') && !document.activeElement?.matches('input,textarea,select')) teken();
 }
 
 const dagenTerug = datum => {
@@ -108,6 +111,15 @@ function groepBij(o, opRecord) {
     .map(l => ({ ...l, keer: zoekBij(l.laatste, o) })).filter(l => l.keer)
     .map(l => ({ ...l, beste: opRecord ? l.keer.top : besteVan(l.keer.sets), dag: opRecord ? l.keer.top.datum : l.keer.datum }))
     .sort((a, b) => beterDan(a.beste, b.beste) ? -1 : beterDan(b.beste, a.beste) ? 1 : 0);
+}
+// De gewichtenreeksen die anderen bij deze oefening kozen: [{ reeks, namen }], de meest gekozen bovenaan.
+function stappenInGroep(o) {
+  const uit = new Map();
+  if (accountsAan && A.uid && G.groep && groepStand?.id === G.groep.id) for (const l of groepStand.leden) {
+    const x = l.uid !== A.uid && zoekBij(l.stappen || [], o);
+    if (x) uit.set(x.reeks, [...uit.get(x.reeks) || [], l.naam]);
+  }
+  return [...uit].map(([reeks, namen]) => ({ reeks, namen })).sort((a, b) => b.namen.length - a.namen.length);
 }
 const kilo = (kg, eigen) => (eigen ? '+' : '') + getal(kg) + ' kg';
 function setsKort({ sets: L, eigen }) {
@@ -188,7 +200,7 @@ function groepScherm() {
     <button class="go" data-doe="gWord" ${groepBezig ? 'disabled' : ''}>${groepBezig ? 'Even geduld...' : 'Lid worden'}</button>
     <h2 class="ruim">Zelf beginnen</h2><input class="veld" id="gnaam" aria-label="Naam van je groep" placeholder="Naam van je groep" maxlength="30" autocomplete="off" value="${esc(groepVeld.naam)}">
     <button class="alt" data-doe="gMaak" ${groepBezig ? 'disabled' : ''}>Groep maken</button>
-    <p class="mut">De groep ziet je naam, je totalen per week en per oefening je record en je laatste keer. Je schema's en de rest blijven privé.</p></div>`;
+    <p class="mut">De groep ziet je naam, je totalen per week en per oefening je record, je laatste keer en je gewichtstap. Je schema's en de rest blijven privé.</p></div>`;
   return `${kop('Jouw groep', esc(G.groep.naam))}${vergelijkBlok()}${oefeningBlok()}<div class="pad">
     ${groepFout ? '<p class="mut">Ophalen lukt nu niet. Je ziet de laatst bekende stand.</p>' : ''}
     <h2 class="ruim">Uitnodigen</h2><p class="groepcode" aria-label="Code van de groep">${toonCode(G.groep.id)}</p>

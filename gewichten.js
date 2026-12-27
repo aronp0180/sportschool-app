@@ -72,6 +72,12 @@ function reeksVoorbeeld() {
   while (L.length < 5 && L.at(-1) < 999) L.push(volgendGewicht(r, L.at(-1), 1));
   return `Met + ga je nu zo omhoog: <b>${L.map(getal).join(' → ')}</b>`;
 }
+const reeksNaam = r => `${SOORTEN[r.soort][0]}, ${VASTE_REEKSEN[r.w]?.[0] ?? (r.w.includes(';') ? r.w.split(';').map(x => getal(+x)).join(', ') : 'per ' + getal(+r.w))}`;
+// Wat anderen in je groep bij deze oefening kozen. Eén tik neemt het over.
+function reeksVanGroep(id, r) {
+  const lijst = stappenInGroep({ id, naam: G.oefeningen[id].naam });
+  return lijst.length ? `<p class="mut">In je groep</p><div class="lijn">${lijst.map(x => { const v = leesReeks(x.reeks); return `<button class="item rij keuze" data-doe="tReeksGroep" data-w="${esc(x.reeks)}" aria-pressed="${v.soort === r.soort && v.w === r.w}"><span>${reeksNaam(v)}</span><span class="mut">${esc(x.namen.join(', '))}</span></button>`; }).join('')}</div>` : '';
+}
 function reeksScherm() {
   const id = reeksId(), r = reeksVan(id), keuzes = SOORTEN[r.soort][1].map(String), standaard = leesReeks(standaardReeks(id));
   const zelf = !keuzes.includes(r.w);
@@ -79,6 +85,7 @@ function reeksScherm() {
     <div class="pad"><div class="keus soorten">${Object.entries(SOORTEN).map(([k, [naam]]) => `<button data-doe="tSoort" data-w="${k}" aria-pressed="${k === r.soort}">${naam}</button>`).join('')}</div>
       <p class="mut">Stappen in kilo's</p>
       <div class="stappen">${keuzes.map(w => `<button data-doe="tReeksKies" data-w="${w}" aria-pressed="${w === r.w}">${VASTE_REEKSEN[w]?.[0] ?? getal(+w)}</button>`).join('')}</div>
+      ${reeksVanGroep(id, r)}
       <label class="mut">Staat jouw stap er niet bij? Typ één stap, of de getallen op het apparaat<input class="veld" id="eigenreeks" autocomplete="off" autocorrect="off" enterkeyhint="done" placeholder="3 of 2, 4, 8, 9" value="${esc(reeksTekst || (zelf ? r.w.split(';').map(x => getal(+x)).join(', ') : ''))}"></label>
       <p id="reeksuitleg" role="status">${reeksVoorbeeld()}</p>
       <button class="go" data-doe="tReeksKlaar">Klaar</button>
@@ -87,7 +94,7 @@ function reeksScherm() {
 }
 
 Object.assign(DOE, {
-  tReeks() { trainMenu = 'reeks'; reeksTekst = ''; },
+  tReeks() { trainMenu = 'reeks'; reeksTekst = ''; if (accountsAan) haalGroep(); },
   tReeksKlaar() { trainMenu = null; },
   tSoort(b) {
     const k = b.dataset.w, standaard = leesReeks(standaardReeks(reeksId()));
@@ -96,6 +103,7 @@ Object.assign(DOE, {
     G.oefeningen[reeksId()].reeks = `${k} ${standaard.soort === k ? standaard.w : EERSTE[k]}`;
   },
   tReeksKies(b) { reeksTekst = ''; G.oefeningen[reeksId()].reeks = `${reeksVan(reeksId()).soort} ${b.dataset.w}`; },
+  tReeksGroep(b) { reeksTekst = ''; G.oefeningen[reeksId()].reeks = b.dataset.w; },
   tReeksTerug() { reeksTekst = ''; delete G.oefeningen[reeksId()].reeks; }
 });
 

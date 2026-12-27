@@ -132,3 +132,4 @@ h1{font-size:46px;line-height:1.1}h2{font-size:25px;line-height:1.15}
 .staaf{height:8px;margin:7px 0 5px}.staaf svg{display:block;fill:#5c5c66}.rang .ik .staaf svg{fill:var(--mark)}.rang small{font-size:14px;color:var(--mut)}
 .soorten{gap:4px}.soorten button{min-height:52px;padding:0 8px}
 .stappen{display:flex;flex-wrap:wrap;gap:8px}.stappen button{min-width:60px;min-height:52px;padding:0 16px;border-radius:26px;background:var(--soft);font-weight:600;font-variant-numeric:tabular-nums}.stappen button[aria-pressed=true]{background:var(--ink);color:var(--on)}
+.lijn .keuze[aria-pressed=true] span:first-child{color:var(--mark);font-weight:600}
