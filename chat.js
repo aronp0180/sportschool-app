@@ -115,8 +115,7 @@ function vragenBlok() {
     ${keuzes.length ? `<div class="ideeen ${v.kort ? 'kort' : ''}">${keuzes.map(k => `<button data-doe="cAntwoord" data-w="${k}">${k}</button>`).join('')}${v.eigen ? `<button data-doe="cEigen">${v.eigen}</button>` : ''}</div>` : ''}
     <button class="${v.over ? 'go' : 'alt'}" data-doe="cAntwoord" data-w="">${v.over || 'Maakt niet uit'}</button>`;
 }
-const chatBegin = () => `<h2>Wat wil je trainen?</h2>
-    <p class="mut">Typ je wens, of plak je eigen schema. Bijvoorbeeld: bench 4x8, incline 3x10, dan triceps.</p>
+const chatBegin = () => `<p class="mut">Typ je wens, of plak je eigen schema. Bijvoorbeeld: bench 4x8, incline 3x10, dan triceps.</p>
     <button class="alt" data-doe="cVragen">Help me kiezen</button>
     <p class="mut klein13">Je berichten en schema's gaan naar Google Gemini. De AI kan fouten maken. Deel geen medische gegevens. Vanaf 18 jaar.</p>`;
 const gesprek = () => (chat.vragen ? vragenBlok() : chat.regels.length ? '' : chatBegin())
@@ -138,7 +137,7 @@ function tekenChat(omlaag) {
 }
 function chatScherm() {
   if (chat.sessie !== sessie) chat = nieuwChat();
-  const kop = `<div class="top"><div class="rij"><span class="mut">Nieuw schema</span><span><button class="link" id="cleeg" data-doe="cLeeg" ${chatBegonnen() ? '' : 'hidden'}>Opnieuw</button><button class="link" data-doe="terug">Terug</button></span></div><h1>Maak met AI</h1></div>`;
+  const kop = `<div class="top"><div class="rij"><span></span><span><button class="link" id="cleeg" data-doe="cLeeg" ${chatBegonnen() ? '' : 'hidden'}>Opnieuw</button><button class="link" data-doe="terug">Terug</button></span></div><h1>Nieuw schema maken</h1></div>`;
   if (!A.uid || A.verlopen) return `${kop}<div class="pad"><p class="mut">Hier heb je een account voor nodig. Zelf een schema maken kan zonder account.</p>
     ${A.uid ? '' : '<button class="go" data-doe="aMaak">Account maken</button>'}<button class="${A.uid ? 'go' : 'alt'}" data-doe="aInlog">Inloggen</button></div>`;
   return `<div class="chat">${kop}<div class="pad" id="gesprek" role="log">${gesprek()}</div>
