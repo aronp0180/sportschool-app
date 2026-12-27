@@ -154,6 +154,16 @@ h1{font-size:46px;line-height:1.1}h2{font-size:25px;line-height:1.15}
 .soorten{gap:4px}.soorten button{min-height:52px;padding:0 8px}
 .stappen{display:flex;flex-wrap:wrap;gap:8px}.stappen button{min-width:60px;min-height:52px;padding:0 16px;border-radius:26px;background:var(--soft);font-weight:600;font-variant-numeric:tabular-nums}.stappen button[aria-pressed=true]{background:var(--ink);color:var(--on)}
 
+/* Chat met AI */
+.chat{min-height:100%;display:flex;flex-direction:column}.chat #gesprek{flex:1;align-content:start}
+.bel{max-width:88%;padding:12px 16px;border-radius:20px;background:var(--soft);white-space:pre-wrap;overflow-wrap:anywhere;justify-self:start}.bel.ik{justify-self:end;background:#34343a}
+.ideeen{display:grid;gap:8px}.ideeen button{min-height:52px;padding:8px 18px;border-radius:26px;box-shadow:inset 0 0 0 1px var(--line);text-align:left;font-weight:500}.ideeen.kort{display:flex;flex-wrap:wrap}.ideeen.kort button{min-width:52px;text-align:center}
+.voorstel summary{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;cursor:pointer;list-style:none}.voorstel summary::-webkit-details-marker{display:none}.voorstel summary h2{margin:0}.voorstel summary span::after{content:' +'}.voorstel [open] summary span::after{content:' −'}.vraagkop{min-height:44px}#ctekst{field-sizing:content;max-height:130px}
+.voorstel .item:first-child{padding-top:4px}.voorstel .go{margin-top:16px}.voorstel>.mut{margin-top:12px}
+.invoer{position:sticky;bottom:0;display:flex;align-items:end;gap:10px;padding:10px 24px 14px;background:var(--bg)}
+#stuur{flex:none;display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--mark);color:var(--on)}#stuur:disabled{opacity:.4}
+#stuur svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+
 /* Startscherm zonder account */
 nav[hidden]{display:none}
 .welkom{min-height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:calc(24px + env(safe-area-inset-top)) 0 calc(20px + env(safe-area-inset-bottom))}

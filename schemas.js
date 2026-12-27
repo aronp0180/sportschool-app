@@ -83,13 +83,15 @@ function herken(tekst) {
 const OPDRACHT = 'Zet mijn trainingsschema om naar deze vorm, één training per regel, zonder verdere uitleg:\nNaam training: oefening 4 keer 8 met 80 kilo, oefening 3 keer 12 met 22,5 kilo\nLaat "met ... kilo" weg als ik geen gewicht noem. Schrijf "4 keer max" als ik zoveel mogelijk herhalingen doe. Houd mijn eigen namen voor de oefeningen aan. Mijn schema:\n';
 
 function schemaScherm() {
+  if (scherm.chat) return chatScherm();
   if (scherm.vertel) return vertelScherm();
   const s = G.schemas.find(x => x.id === scherm.open);
   if (s) return scherm.kiezen ? kiesScherm(s) : bewerkScherm(s);
   return `<div class="top"><h1>Mijn schema's</h1></div><div class="pad">
     ${G.schemas.map(x => `<div class="item rij"><div><h2>${esc(x.naam)}</h2><p class="mut">${x.items.map(i => esc(G.oefeningen[i.oefening].naam)).join(', ') || 'Nog geen oefeningen'}</p></div>
       <button class="alt klein" data-doe="open" data-w="${x.id}">Aanpassen</button></div>`).join('') || '<p class="mut">Je hebt nog geen trainingen. Spreek je schema in of maak zelf een training.</p>'}
-    <button class="go" data-doe="vertel">Vertel je schema</button>
+    ${chatAan ? '<button class="go" data-doe="cOpen">Maak met AI</button>' : ''}
+    <button class="${chatAan ? 'alt' : 'go'}" data-doe="vertel">Vertel je schema</button>
     <button class="alt" data-doe="nieuw">Zelf een training maken</button></div>`;
 }
 
@@ -145,10 +147,19 @@ function kiesScherm(s) {
     <div class="pad"><input class="veld" id="zoek" aria-label="Zoek een oefening" placeholder="Zoek of typ een nieuwe naam" value="${esc(scherm.zoek)}" autocomplete="off"><div id="lijst">${kiesLijst(s)}</div></div>`;
 }
 
+// Zet een goedgekeurd voorstel in je schema's. Een training met dezelfde naam wordt vervangen.
+function neemSchemas(voorstel) {
+  for (const t of voorstel) {
+    const items = t.items.map(i => ({ oefening: i.id ? neemOefening(i.id) : pakOefening(i.naam), sets: i.sets, reps: i.reps, ...(i.kg === undefined ? {} : { kg: i.kg }) }));
+    const oud = G.schemas.find(x => x.naam.toLowerCase() === t.naam.toLowerCase());
+    if (oud) oud.items = items; else G.schemas.push({ id: nieuwId(), naam: t.naam, items });
+  }
+}
+
 const huidig = () => G.schemas.find(x => x.id === scherm.open);
 const DOE = {
   open(b) { scherm.open = b.dataset.w; scherm.zeker = false; },
-  terug() { scherm.open = null; scherm.vertel = false; scherm.voorstel = null; scherm.zeker = false; },
+  terug() { scherm.open = null; scherm.vertel = false; scherm.chat = false; scherm.voorstel = null; scherm.zeker = false; },
   nieuw() { const id = nieuwId(); G.schemas.push({ id, naam: 'Nieuwe training', items: [] }); scherm.open = id; scherm.zeker = false; },
   vertel() { scherm.vertel = true; scherm.voorstel = null; scherm.fout = ''; },
   maak() {
@@ -159,11 +170,7 @@ const DOE = {
   tekst() { scherm.voorstel = null; },
   kopieer() { navigator.clipboard.writeText(OPDRACHT).then(() => toast('Gekopieerd. Plak het in de Claude-app'), () => toast('Kopiëren is niet gelukt')); return false; },
   gebruik() {
-    for (const t of scherm.voorstel) {
-      const items = t.items.map(i => ({ oefening: pakOefening(i.naam), sets: i.sets, reps: i.reps, ...(i.kg === undefined ? {} : { kg: i.kg }) }));
-      const oud = G.schemas.find(x => x.naam.toLowerCase() === t.naam.toLowerCase());
-      if (oud) oud.items = items; else G.schemas.push({ id: nieuwId(), naam: t.naam, items });
-    }
+    neemSchemas(scherm.voorstel);
     scherm = { ...scherm, vertel: false, voorstel: null, tekst: '', open: null };
     toast('Je schema staat klaar');
   },
