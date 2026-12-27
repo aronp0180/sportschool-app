@@ -147,19 +147,12 @@ function waardeVan(l, maat) {
   if (maat === 'reeks') return Object.keys(l.weken).some(w => w >= maandagVan(nu, 1)) ? l.reeks : 0;
   return Array.from({ length: groepWeken }, (_, i) => l.weken[maandagVan(nu, i)]?.[maat] || 0).reduce((a, b) => a + b, 0);
 }
-// Maakt het totaal van de groep tastbaar.
-function zoZwaarAls(kg) {
-  const [gewicht, een, meer] = [[6000, 'olifant', 'olifanten'], [1500, 'auto', "auto's"], [500, 'paard', 'paarden'], [80, 'wasmachine', 'wasmachines']].find(x => kg >= x[0]) || [];
-  if (!gewicht) return '';
-  const n = Math.round(kg / gewicht);
-  return `Ongeveer zo zwaar als ${groot(n)} ${n === 1 ? een : meer}`;
-}
 function vergelijkBlok() {
   const alle = iedereen(), m = MATEN[groepMaat], samen = alle.reduce((a, l) => a + waardeVan(l, 'kg'), 0), keer = alle.reduce((a, l) => a + waardeVan(l, 'n'), 0);
   const lijst = alle.map(l => ({ ...l, w: waardeVan(l, groepMaat) })).sort((a, b) => b.w - a.w), hoogste = Math.max(1, lijst[0].w);
   const laatst = l => l.laatste.reduce((d, x) => x.datum > d ? x.datum : d, '');
   return `<div class="pad"><div class="keus" role="group" aria-label="Periode"><button data-doe="gWeken" data-w="1" aria-pressed="${groepWeken === 1}">Deze week</button><button data-doe="gWeken" data-w="4" aria-pressed="${groepWeken === 4}">4 weken</button></div>
-    <div><p class="groot samen">${groot(samen)} kg</p><p class="mut">Samen getild in ${keer} ${keer === 1 ? 'training' : 'trainingen'}${zoZwaarAls(samen) ? `. ${zoZwaarAls(samen)}.` : ''}</p></div>
+    <div><p class="mut">Totaal getild door de groep</p><p class="groot samen">${groot(samen)} kg</p><p class="mut">Alle sets van iedereen opgeteld, uit ${keer} ${keer === 1 ? 'training' : 'trainingen'}.</p></div>
     <h2 class="ruim">Ranglijst</h2>
     <div class="keus vier" role="group" aria-label="Wat wil je vergelijken">${Object.entries(MATEN).map(([k, x]) => `<button data-doe="gMaat" data-w="${k}" aria-pressed="${k === groepMaat}">${x.knop}</button>`).join('')}</div>
     <ol class="rang">${lijst.map(l => `<li class="${l.ik ? 'ik' : ''}"><div class="rij"><b>${l.ik ? 'Jij' : esc(l.naam)}</b><span>${m.tekst(l.w)}</span></div><div class="staaf"><svg width="${l.w / hoogste * 100}%" height="8" aria-hidden="true"><rect width="100%" height="8" rx="4"/></svg></div><small>${laatst(l) ? `Laatst getraind: ${dagenTerug(laatst(l))}` : 'Nog niet getraind'}</small></li>`).join('')}</ol>
