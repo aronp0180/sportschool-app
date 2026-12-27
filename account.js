@@ -193,7 +193,7 @@ async function zetVerschil() {
   }
 }
 
-const isDruk = () => scherm.open || scherm.vertel || trainMenu || tipOpen || slaatOp || document.activeElement?.matches('input,textarea,select');
+const isDruk = () => scherm.open || trainMenu || tipOpen || slaatOp || document.activeElement?.matches('input,textarea,select');
 
 function accountStraks() {
   if (!A.uid) return;
