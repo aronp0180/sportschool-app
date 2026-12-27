@@ -126,11 +126,13 @@ const dagenTerug = datum => {
 // Zelfde naam is dezelfde oefening. Anders telt de vaste code van de oefeningen die in de app zitten.
 const zoekBij = (lijst, o) => lijst.find(x => zelfdeNaam(x.naam, o.naam)) || (/^b\d+$/.test(o.id) ? lijst.find(x => x.id === o.id) : undefined);
 
-// Iedereen in de groep die deze oefening deed, de zwaarste set bovenaan.
+// Jij en de anderen in de groep die je bekijkt. Binnen één keer tekenen verandert dit niet, dus de app rekent het dan maar één keer uit.
+let iedereenNu = null;
 function iedereen() {
   const anderen = (standNu()?.leden || []).filter(l => l.uid !== A.uid);
-  return [{ uid: A.uid, naam: groepsNaam(), ik: true, ...mijnDeel() }, ...anderen];
+  return iedereenNu ??= [{ uid: A.uid, naam: groepsNaam(), ik: true, ...mijnDeel() }, ...anderen];
 }
+// Iedereen in de groep die deze oefening deed, de zwaarste set bovenaan.
 function groepBij(o, opRecord) {
   return iedereen()
     .map(l => ({ ...l, keer: zoekBij(l.laatste, o) })).filter(l => l.keer)
@@ -166,7 +168,8 @@ const MATEN = {
   r: { knop: 'Records', tekst: n => `${n}`, uitleg: 'Nieuwe records. De eerste keer dat je een oefening doet, telt niet mee.' },
   reeks: { knop: 'Op rij', tekst: n => `${n} ${n === 1 ? 'week' : 'weken'}`, uitleg: 'Zoveel weken op rij minstens één keer getraind.' }
 };
-const groot = n => Math.round(n).toLocaleString('nl-NL');
+const GETAL = new Intl.NumberFormat('nl-NL');
+const groot = n => GETAL.format(Math.round(n));
 let groepMaat = 'n', groepWeken = 1, groepOefening = null, groepRecord = true;
 
 // De waarde van een lid in deze week, of in de laatste vier weken samen.
@@ -194,7 +197,7 @@ function groepsOefeningen() {
     const al = uit.find(u => zelfdeNaam(u.naam, x.naam) || (u.id === x.id && /^b\d+$/.test(x.id)));
     if (al) al.n++; else uit.push({ id: x.id, naam: x.naam, n: 1 });
   }
-  return uit.sort((a, b) => b.n - a.n || a.naam.localeCompare(b.naam, 'nl'));
+  return uit.sort((a, b) => b.n - a.n || OP_NAAM.compare(a.naam, b.naam));
 }
 function oefeningBlok() {
   const alle = groepsOefeningen();

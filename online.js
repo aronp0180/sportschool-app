@@ -13,7 +13,7 @@ let onlineLoopt = false, onlineNogEens = false, onlineTimer;
 class OnlineFout extends Error {}
 
 function onlineTekst() {
-  const { bezig, ...rest } = G;
+  const { bezig, gewist, ...rest } = G;
   return JSON.stringify({ app: 'trainingslog', versie: 1, gegevens: rest }, null, 1);
 }
 // Dezelfde vingerafdruk die GitHub berekent. Zo is te zien of de online versie gelijk is.
@@ -107,7 +107,7 @@ const onlineKijk = () => { if (!document.hidden) onlineNu(true); };
 
 async function onlineNu(kijk = false) {
   clearTimeout(onlineTimer);
-  if (!online.sleutel || A.uid || botsing || opslagFout || verbindt) return;
+  if (!online.sleutel || A.uid || botsing || opslagFout || opslag.oud || verbindt) return;
   if (onlineLoopt) { onlineNogEens = true; return; }
   onlineLoopt = true;
   try {
@@ -240,7 +240,7 @@ Object.assign(DOE, {
     });
     return false;
   },
-  oWis() { if (!zekerWis) { zekerWis = true; return; } G.trainingen = []; zekerWis = false; toast('Je trainingen zijn gewist'); }
+  oWis() { if (!zekerWis) { zekerWis = true; return; } verwijderTrainingen(G.trainingen.map(t => t.id)); zekerWis = false; toast('Je trainingen zijn gewist'); }
 });
 
 document.addEventListener('input', e => { if (e.target.id === 'sleutel') sleutelTekst = e.target.value; });

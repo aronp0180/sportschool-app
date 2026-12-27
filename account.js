@@ -147,17 +147,20 @@ function neemWijzigingen(docs) {
     if (!(A.vanaf > vanaf)) A.vanaf = vanaf;
     if (docId(d) === 'basis') A.basisTijd = d.updateTime;
   }
+  const gewist = new Set(G.gewist);
   for (const d of nieuws) {
     if (d === basis) continue;
     const tid = docId(d).slice(2), i = G.trainingen.findIndex(t => t.id === tid), weet = A.bekend[tid];
     if (docWeg(d)) {
       if (i >= 0) G.trainingen.splice(i, 1);
       delete A.bekend[tid];
+      nietMeerGewist(tid);
       continue;
     }
     const t = lees(docTekst(d));
     if (!goedeTraining(t) || t.id !== tid) continue;
     if (i < 0 && weet !== undefined) continue;   // Hier verwijderd, dat gaat zo online.
+    if (i < 0 && gewist.has(tid)) { A.bekend[tid] = hash(docTekst(d)); continue; }   // Hier verwijderd voordat de app wist dat hij online stond.
     if (i < 0) G.trainingen.push(t);
     else if (weet === undefined || hash(tekstVan(G.trainingen[i])) === weet) G.trainingen[i] = t;
     A.bekend[tid] = hash(docTekst(d));
@@ -166,16 +169,35 @@ function neemWijzigingen(docs) {
   return nieuws.length > 0;
 }
 
+// De app onthoudt welke trainingen jij hebt verwijderd. Alleen die worden ook online gewist.
+// Mist er een training zonder dat jij hem verwijderde, dan haalt de app hem terug uit je account.
+function verwijderTrainingen(ids) {
+  const weg = new Set(ids);
+  G.trainingen = G.trainingen.filter(t => !weg.has(t.id));
+  if (A.uid) G.gewist = [...new Set([...(G.gewist || []), ...ids])];
+}
+function nietMeerGewist(tid) {
+  if (!G.gewist) return;
+  G.gewist = G.gewist.filter(id => id !== tid);
+  if (!G.gewist.length) delete G.gewist;
+}
+function haalKwijtTerug() {
+  const hier = new Set(G.trainingen.map(t => t.id)), gewist = new Set(G.gewist);
+  const kwijt = Object.keys(A.bekend).filter(tid => !hier.has(tid) && !gewist.has(tid));
+  for (const tid of kwijt) delete A.bekend[tid];
+  if (kwijt.length) delete A.vanaf;   // Haalt alles opnieuw op. Wat de app al kent, slaat hij over.
+}
+
 // Wat er hier anders is dan online.
 function verschil() {
-  const basis = tekstVan(basisVan(G)), lijst = [], hier = new Set();
+  const basis = tekstVan(basisVan(G)), lijst = [], hier = new Set(), gewist = new Set(G.gewist);
   if (basis !== A.basis) lijst.push({ id: 'basis', tekst: basis });
   for (const t of G.trainingen) {
     const tekst = tekstVan(t), h = hash(tekst);
     hier.add(t.id);
     if (A.bekend[t.id] !== h) lijst.push({ id: 't_' + t.id, tid: t.id, tekst, h });
   }
-  for (const tid of Object.keys(A.bekend)) if (!hier.has(tid)) lijst.push({ id: 't_' + tid, tid, weg: true });
+  for (const tid of Object.keys(A.bekend)) if (!hier.has(tid) && gewist.has(tid)) lijst.push({ id: 't_' + tid, tid, weg: true });
   return lijst;
 }
 
@@ -191,7 +213,7 @@ async function zetVerschil() {
     })));
     deel.forEach((x, j) => {
       if (x.id === 'basis') { A.basis = x.tekst; A.basisTijd = antwoord.writeResults[j].updateTime; }
-      else if (x.weg) delete A.bekend[x.tid];
+      else if (x.weg) { delete A.bekend[x.tid]; nietMeerGewist(x.tid); }
       else A.bekend[x.tid] = x.h;
     });
     await bewaarAccount();
@@ -207,12 +229,13 @@ function accountStraks() {
 }
 async function accountNu() {
   clearTimeout(accTimer);
-  if (!A.uid || A.verlopen || accDicht || opslagFout) return;
+  if (!A.uid || A.verlopen || accDicht || opslagFout || opslag.oud) return;
   if (accLoopt) { accNogEens = true; return; }
   accLoopt = true;
   const s = sessie;
   try {
     for (let poging = 0; ; poging++) {
+      haalKwijtTerug();
       if (accStand !== 'goed' || verschil().length) zetAccStand('bezig');
       const docs = (await db(`/gebruikers/${A.uid}:runQuery`, { structuredQuery: {
         from: [{ collectionId: 'gegevens' }], orderBy: [{ field: { fieldPath: 'gewijzigd' } }],

@@ -32,7 +32,11 @@ function bewaarGegevens() {
   // Lukte het lezen niet, overschrijf dan nooit wat er al staat.
   if (opslagFout) { toast('Opslaan is niet gelukt'); return Promise.resolve(false); }
   const kopie = JSON.parse(JSON.stringify(G));
-  wachtrij = wachtrij.then(() => opslag.schrijf('gegevens', kopie)).then(() => { onlineStraks(); accountStraks(); return true; }, () => { toast('Opslaan is niet gelukt'); return false; });
+  wachtrij = wachtrij.then(() => opslag.schrijf('gegevens', kopie)).then(() => { onlineStraks(); accountStraks(); return true; }, () => {
+    // Lukt bewaren op de telefoon niet, dan gaat het wel alvast naar je account.
+    if (!opslag.oud) { toast('Opslaan is niet gelukt'); accountStraks(); }
+    return false;
+  });
   return wachtrij;
 }
 
@@ -66,7 +70,7 @@ function schemaScherm() {
     ${accountsAan && A.uid ? '<button class="alt" data-doe="vOpen">Uit je groep</button>' : ''}
     <h2 class="kop">Mijn schema's</h2>
     ${G.schemas.map(x => `<div class="item rij"><div><b class="lid">${esc(x.naam)}</b><p class="mut">${x.items.map(i => esc(G.oefeningen[i.oefening].naam)).join(', ') || 'Nog geen oefeningen'}</p>${deelTekst(x)}</div>
-      <button class="alt klein" data-doe="open" data-w="${x.id}">Aanpassen</button></div>`).join('') || '<p class="mut">Je hebt nog geen schema.</p>'}</div>`;
+      <button class="alt klein" data-doe="open" data-w="${esc(x.id)}">Aanpassen</button></div>`).join('') || '<p class="mut">Je hebt nog geen schema.</p>'}</div>`;
 }
 
 // Laat per schema zien wie het ziet. Zonder groep is er niets te delen.
@@ -105,7 +109,7 @@ function kiesLijst(s, voeg = 'voegtoe', eigen = 'eigen') {
   const raak = tekst => { const t = metAaneen(tekst); return woorden.every(w => t.includes(w)); };
   // Bij zoeken staat een treffer in de naam boven een treffer in de extra zoekwoorden.
   const inNaam = alle.filter(o => raak(o.naam)), elders = woorden.length ? alle.filter(o => !inNaam.includes(o) && raak(`${o.naam},${o.groep},${o.zoek}`)) : [];
-  return [...inNaam, ...elders].map((o, i, L) => `${!woorden.length && o.kop !== L[i - 1]?.kop ? `<h2 class="kop">${esc(o.kop)}</h2>` : ''}<button class="item rij keuze" data-doe="${voeg}" data-w="${o.id}"><span>${esc(o.naam)}</span><span class="mut">${esc(o.groep)}</span></button>`).join('')
+  return [...inNaam, ...elders].map((o, i, L) => `${!woorden.length && o.kop !== L[i - 1]?.kop ? `<h2 class="kop">${esc(o.kop)}</h2>` : ''}<button class="item rij keuze" data-doe="${voeg}" data-w="${esc(o.id)}"><span>${esc(o.naam)}</span><span class="mut">${esc(o.groep)}</span></button>`).join('')
     + (q && !zoekOefening(q) ? `<button class="go onder" data-doe="${eigen}">Voeg "${esc(scherm.zoek.trim())}" toe</button>` : '');
 }
 function kiesScherm(s) {

@@ -1,7 +1,10 @@
 // Scherm "Dashboard": trainingen per week, grafiek, records en geschiedenis.
 let gekozen = null, opHerhalingen = false, toonTabel = false, toonAantal = 10, openTraining = null, zekerVerwijder = null;
 
-const kort = datum => dagVan(datum).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', ...(datum.slice(0, 4) === String(new Date().getFullYear()) ? {} : { year: 'numeric' }) });
+// Eén vaste opmaak voor datums en voor sorteren op naam. Die elke keer opnieuw laten maken is veel trager.
+const DAG_KORT = new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'short', timeZone: 'UTC' }), DAG_JAAR = new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const OP_NAAM = new Intl.Collator('nl');
+const kort = datum => { const [j, m, d] = datum.split('-'); return (j === String(new Date().getFullYear()) ? DAG_KORT : DAG_JAAR).format(Date.UTC(j, m - 1, d)); };
 const beterDan = (a, b) => !b || a.kg > b.kg || (a.kg === b.kg && a.reps > b.reps);
 const besteVan = lijst => lijst.reduce((b, s) => beterDan(s, b) ? s : b, null);
 const opDatum = () => [...G.trainingen].sort((a, b) => a.datum < b.datum ? -1 : a.datum > b.datum ? 1 : 0);
@@ -73,7 +76,7 @@ function grafiekBlok() {
   if (!ids.length) return '<p class="pad mut">Na je eerste training zie je hier je vooruitgang.</p>';
   if (!ids.includes(gekozen)) gekozen = ids[0];
   const { punten, opReps, zonderGewicht } = grafiekData(), eerste = punten[0], laatste = punten.at(-1), verschil = Math.round((laatste.w - eerste.w) * 100) / 100;
-  const namen = [...ids].sort((a, b) => G.oefeningen[a].naam.localeCompare(G.oefeningen[b].naam, 'nl'));
+  const namen = [...ids].sort((a, b) => OP_NAAM.compare(G.oefeningen[a].naam, G.oefeningen[b].naam));
   return `<div class="pad"><h2>Vooruitgang</h2>
     <select class="veld" id="oefening" aria-label="Kies een oefening">${namen.map(id => `<option value="${esc(id)}" ${id === gekozen ? 'selected' : ''}>${esc(G.oefeningen[id].naam)}</option>`).join('')}</select>
     ${zonderGewicht ? '' : `<div class="keus" role="group" aria-label="Wat wil je zien"><button data-doe="dGewicht" aria-pressed="${!opReps}">Gewicht</button><button data-doe="dReps" aria-pressed="${opReps}">Herhalingen</button></div>`}
@@ -134,7 +137,7 @@ Object.assign(DOE, {
   dOpen(b) { openTraining = openTraining === b.dataset.w ? null : b.dataset.w; },
   dVerwijder(b) {
     if (zekerVerwijder !== b.dataset.w) { zekerVerwijder = b.dataset.w; return; }
-    G.trainingen = G.trainingen.filter(t => t.id !== b.dataset.w);
+    verwijderTrainingen([b.dataset.w]);
     zekerVerwijder = openTraining = null;
     toast('Training verwijderd');
   }
