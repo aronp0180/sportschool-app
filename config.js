@@ -5,4 +5,4 @@ const FIREBASE = { apiKey: 'AIzaSyBh65XW80jaYWlVVIea3OKcCjjMIt8qqVs', projectId:
 
 // Het adres van de tussenstap voor de AI-chat. Zolang dit leeg is, zie je de chat niet in de app.
 // Zet hetzelfde adres ook bij connect-src in index.html, anders houdt de browser het tegen.
-const AI_ADRES = '';
+const AI_ADRES = 'https://trainclub-ai.aronpaijens.workers.dev/';
