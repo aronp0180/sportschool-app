@@ -60,12 +60,13 @@ function schemaScherm() {
   const s = G.schemas.find(x => x.id === scherm.open);
   if (s) return scherm.kiezen ? kiesScherm(s) : bewerkScherm(s);
   if (scherm.groep) return vriendenSchemas();
-  return `<div class="top"><h1>Mijn schema's</h1></div><div class="pad">
-    ${G.schemas.map(x => `<div class="item rij"><div><h2>${esc(x.naam)}</h2><p class="mut">${x.items.map(i => esc(G.oefeningen[i.oefening].naam)).join(', ') || 'Nog geen oefeningen'}</p>${deelTekst(x)}</div>
-      <button class="alt klein" data-doe="open" data-w="${x.id}">Aanpassen</button></div>`).join('') || '<p class="mut">Je hebt nog geen schema.</p>'}
+  return `<div class="top"><h1>Schema's</h1></div><div class="pad">
     ${chatAan ? '<button class="go" data-doe="cOpen">Maak met AI</button>' : ''}
     <button class="${chatAan ? 'alt' : 'go'}" data-doe="nieuw">Zelf een schema maken</button>
-    ${accountsAan && A.uid ? '<button class="alt" data-doe="vOpen">Uit je groep</button>' : ''}</div>`;
+    ${accountsAan && A.uid ? '<button class="alt" data-doe="vOpen">Uit je groep</button>' : ''}
+    <h2 class="kop">Mijn schema's</h2>
+    ${G.schemas.map(x => `<div class="item rij"><div><b class="lid">${esc(x.naam)}</b><p class="mut">${x.items.map(i => esc(G.oefeningen[i.oefening].naam)).join(', ') || 'Nog geen oefeningen'}</p>${deelTekst(x)}</div>
+      <button class="alt klein" data-doe="open" data-w="${x.id}">Aanpassen</button></div>`).join('') || '<p class="mut">Je hebt nog geen schema.</p>'}</div>`;
 }
 
 // Laat per schema zien of je vriendengroep het ziet. Zonder vriendengroep is er niets te delen.
