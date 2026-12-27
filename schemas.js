@@ -70,8 +70,9 @@ function schemaScherm() {
 }
 
 // Laat per schema zien of je vriendengroep het ziet. Zonder vriendengroep is er niets te delen.
-const deelTekst = s => A.uid && G.groep && s.items.length ? `<p class="deelt ${s.prive ? 'mut' : ''}">${s.prive ? 'Alleen voor jou' : `Gedeeld met ${esc(G.groep.naam)}`}</p>` : '';
-const deelKnop = s => A.uid && G.groep ? `<button class="rij deelknop" role="switch" aria-checked="${!s.prive}" data-doe="vDeel"><span>Delen met ${esc(G.groep.naam)}<small class="mut">Je vrienden kunnen dit schema overnemen, zonder je gewichten.</small></span><i></i></button>` : '';
+const deelMet = () => mijnVrienden().length === 1 ? esc(mijnVrienden()[0].naam) : `${mijnVrienden().length} groepen`;
+const deelTekst = s => A.uid && mijnVrienden().length && s.items.length ? `<p class="deelt ${s.prive ? 'mut' : ''}">${s.prive ? 'Alleen voor jou' : `Gedeeld met ${deelMet()}`}</p>` : '';
+const deelKnop = s => A.uid && mijnVrienden().length ? `<button class="rij deelknop" role="switch" aria-checked="${!s.prive}" data-doe="vDeel"><span>Delen met ${deelMet()}<small class="mut">Je vrienden kunnen dit schema overnemen, zonder je gewichten.</small></span><i></i></button>` : '';
 
 function bewerkScherm(s) {
   const teller = (i, veld, w, naam) => `<span class="teller"><button data-doe="tel" data-w="${i}" data-v="${veld}" data-d="-1" aria-label="Minder ${naam}">−</button><b>${w}</b><button data-doe="tel" data-w="${i}" data-v="${veld}" data-d="1" aria-label="Meer ${naam}">+</button></span>`;
