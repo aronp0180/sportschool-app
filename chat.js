@@ -115,7 +115,7 @@ function vragenBlok() {
     ${keuzes.length ? `<div class="ideeen ${v.kort ? 'kort' : ''}">${keuzes.map(k => `<button data-doe="cAntwoord" data-w="${k}">${k}</button>`).join('')}${v.eigen ? `<button data-doe="cEigen">${v.eigen}</button>` : ''}</div>` : ''}
     <button class="${v.over ? 'go' : 'alt'}" data-doe="cAntwoord" data-w="">${v.over || 'Maakt niet uit'}</button>`;
 }
-const chatBegin = () => `<p class="mut">Typ je wens, of plak je eigen schema. Bijvoorbeeld: bench 4x8, incline 3x10, dan triceps.</p>
+const chatBegin = () => `<p class="mut">Typ je wens, plak je eigen schema of stel een vraag over trainen. Bijvoorbeeld: bench 4x8, incline 3x10, dan triceps.</p>
     <button class="alt" data-doe="cVragen">Help me kiezen</button>
     <p class="mut klein13">Je berichten en schema's gaan naar Google Gemini. De AI kan fouten maken. Deel geen medische gegevens. Vanaf 18 jaar.</p>`;
 const gesprek = () => (chat.vragen ? vragenBlok() : chat.regels.length ? '' : chatBegin())
@@ -124,7 +124,7 @@ const gesprek = () => (chat.vragen ? vragenBlok() : chat.regels.length ? '' : ch
   + (chat.fout ? `<p role="alert">${esc(chat.fout)}</p><button class="alt" data-doe="cOpnieuw">Probeer opnieuw</button>` : '');
 
 const chatBegonnen = () => chat.regels.length > 0 || !!chat.vragen;
-const chatHulp = () => chat.vragen ? chatVragen()[chat.vragen.stap].hulp || 'Of typ zelf' : chat.regels.length ? 'Wat wil je anders?' : 'Typ je training';
+const chatHulp = () => chat.vragen ? chatVragen()[chat.vragen.stap].hulp || 'Of typ zelf' : chat.regels.at(-1)?.voorstel ? 'Wat wil je anders?' : chat.regels.length ? 'Typ je bericht' : 'Typ je training of vraag';
 // Tekent alleen het gesprek, zodat het tekstvak en het toetsenbord blijven staan.
 function tekenChat(omlaag) {
   if (tab !== 'schemas' || !$('#gesprek')) return;
