@@ -103,12 +103,16 @@ function setScherm() {
       <button class="alt" data-doe="tToch">Toch doen</button></div>` : `<div class="pad log"><div class="sets">${it.sets.map((x, i) => { const g = x.klaar ? oordeel(x, toen[i]) : ''; return `<button data-doe="tSet" data-w="${i}" class="${x.klaar ? 'klaar ' + g : ''} ${i === t.set ? 'nu' : ''}" aria-label="Set ${i + 1}, ${setTekst(x, it.oefening)}${x.klaar ? ', klaar' + UITLEG[g] : ''}">${x.klaar ? '✓ ' : ''}set ${i + 1} ${TEKEN[g]}<b>${setTekst(x, it.oefening)}</b></button>`; }).join('')}</div>
       <div class="rij mut doel"><span>Doel: ${it.doel.sets} × ${reps(it.doel.reps)}</span><span><button class="link" data-doe="tMin" ${it.sets.length < 2 ? 'disabled' : ''} aria-label="Set ${t.set + 1} verwijderen">${zekerSet === t.set ? 'Zeker?' : '− set ' + (t.set + 1)}</button><button class="link" data-doe="tPlus" ${it.sets.length > 11 ? 'disabled' : ''} aria-label="Set toevoegen">+ set</button></span></div>
       ${regelaar('kg', 'gewicht', s.kg)}${regelaar('reps', 'herhalingen', s.reps)}
-      ${hoofdknop}${s.klaar ? `<button class="alt" data-doe="tOngedaan">Set ${t.set + 1} niet gedaan</button>` : volgende >= 0 ? `<p class="mut hierna">Hierna: ${esc(G.oefeningen[t.items[volgende].oefening].naam)}</p>` : ''}</div>`}${trainMenu === 'groep' && groepNu() ? groepBlad() : ''}`;
+      ${hoofdknop}${s.klaar ? `<button class="alt" data-doe="tOngedaan">Set ${t.set + 1} niet gedaan</button>` : volgende >= 0 ? `<p class="mut hierna">Hierna: ${esc(G.oefeningen[t.items[volgende].oefening].naam)}</p>` : ''}${alles ? '' : overslaKnop()}</div>`}${trainMenu === 'groep' && groepNu() ? groepBlad() : ''}`;
 }
 
+// Kleine knop onder de hoofdknop. Is de oefening al helemaal klaar, dan valt er niets over te slaan.
+function overslaKnop() {
+  const n = nuOefening().sets.filter(s => s.klaar).length;
+  return `<button class="link sla" data-doe="tOver">${zekerOver ? `Zeker weten? Je ${n} ${n === 1 ? 'set vervalt' : 'sets vervallen'}` : 'Oefening overslaan'}</button>`;
+}
 function menuBlok() {
-  const it = nuOefening(), n = it.sets.filter(s => s.klaar).length;
-  return `<button class="naast" data-doe="tMenu" aria-label="Menu sluiten"></button><div class="menu">${it.over ? '' : `<button data-doe="tOver">${zekerOver ? `Zeker weten? Je ${n} ${n === 1 ? 'set vervalt' : 'sets vervallen'}` : 'Deze overslaan'}</button>`}<button data-doe="tReeks">Gewichtenreeks</button><button data-doe="tKies">Oefening toevoegen</button></div>`;
+  return `<button class="naast" data-doe="tMenu" aria-label="Menu sluiten"></button><div class="menu"><button data-doe="tReeks">Gewichtenreeks</button><button data-doe="tKies">Oefening toevoegen</button></div>`;
 }
 const kiesTrainLijst = () => kiesLijst(G.bezig, 'tVoeg', 'tEigen');
 function kiesTrainScherm() {
