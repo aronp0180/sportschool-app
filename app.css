@@ -127,3 +127,6 @@ h1{font-size:46px;line-height:1.1}h2{font-size:25px;line-height:1.15}
 @media(prefers-reduced-motion:reduce){.blad{animation:none}}
 .google{width:100%;min-height:58px;display:flex;align-items:center;justify-content:center;gap:12px;border-radius:29px;background:#fff;color:#1f1f1f;font-weight:600;font-size:17px}.google svg{width:22px;height:22px;flex:none}.google:disabled{opacity:.5}
 .of{text-align:center}
+.samen{font-size:64px}.keus.vier{grid-template-columns:repeat(4,1fr)}.keus.vier button{font-size:15px;padding:0}
+.rang{list-style:none;margin:4px 0 0;padding:0}.rang li{padding:12px 0}.rang b{font-weight:600;font-size:18px;overflow-wrap:anywhere}.rang .rij>span{flex:none;font-family:var(--sport);font-size:24px;line-height:1.2;text-transform:uppercase}
+.staaf{height:8px;margin:7px 0 5px}.staaf svg{display:block;fill:#5c5c66}.rang .ik .staaf svg{fill:var(--mark)}.rang small{font-size:14px;color:var(--mut)}
