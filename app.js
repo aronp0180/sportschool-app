@@ -106,6 +106,7 @@ document.addEventListener('change', e => {
   } catch { opslagFout = true; }
   teken();
   welkom();
+  tipVanzelf();
   onlineKijk();
   await terugVanGoogle();
   accountKijk();

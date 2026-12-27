@@ -209,6 +209,12 @@ nav[hidden]{display:none}
 @keyframes s1{0%,24%{opacity:1}27%,98%{opacity:.4}to{opacity:1}}
 @keyframes s2{0%,24%{opacity:.4}27%,47%{opacity:1}50%,to{opacity:.4}}
 @keyframes s3{0%,47%{opacity:.4}50%,97%{opacity:1}to{opacity:.4}}
-@media(max-height:700px){.voordoen{width:200px}}
-@media(max-height:620px){.voordoen{width:158px;margin-top:8px}.blad:has(.voordoen) h2{font-size:30px}.doe.mee{margin:8px 0 6px}.mee li{padding-top:6px;padding-bottom:6px}.mee~.mut{font-size:14px}}
+@media(max-height:760px){.voordoen{width:180px}}
+@media(max-height:620px){.voordoen{width:140px;margin-top:8px}.doe.mee{margin:8px 0 6px}.mee li{padding-top:5px;padding-bottom:5px}.mee~.mut{font-size:14px}.blad.tipblad h2{font-size:27px}}
 @media(prefers-reduced-motion:reduce){.voordoen{display:none}.mee li{animation:none;opacity:1}}
+.tipblad{max-height:94%;padding-top:26px}.tipblad h2{font-size:34px;text-align:center}.tipblad .alt{margin-top:14px}.tipblad>.mut{text-align:center;font-size:15px}
+@media(max-height:520px){.tipblad .voordoen{width:112px}.tipblad>.mut{display:none}.tipblad{padding-top:18px}}
+.tipblad.komt{animation:komt .5s cubic-bezier(.2,.9,.3,1)}.naast.komt{animation:donker .4s ease-out}
+@keyframes komt{from{transform:translate(-50%,100%)}}
+@keyframes donker{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){.tipblad.komt,.naast.komt{animation:none}}

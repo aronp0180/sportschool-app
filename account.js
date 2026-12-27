@@ -462,11 +462,11 @@ async function verwijderAccount(nieuw) {
 async function zetKopieTerug(bestand) {
   const g = lees(await bestand.text())?.gegevens;
   if (!g || !goedeBasis(g) || !Array.isArray(g.trainingen) || !g.trainingen.every(goedeTraining)) return toast('Dit is geen kopie van deze app');
-  const erbij = g.trainingen.filter(t => !G.trainingen.some(x => x.id === t.id)), { groep, algemeen } = G;
+  const erbij = g.trainingen.filter(t => !G.trainingen.some(x => x.id === t.id)), nieuw = g.schemas.filter(x => !G.schemas.some(y => y.id === x.id)).length, { groep, algemeen } = G;
   Object.assign(G, voegSamen(null, basisVan(g), basisVan(G)), { groep, algemeen });
   G.trainingen.push(...erbij);
   maakHeel();
-  if (await bewaarGegevens()) toast(erbij.length ? `${erbij.length} ${erbij.length === 1 ? 'training' : 'trainingen'} teruggezet` : 'Alle trainingen stonden er al');
+  if (await bewaarGegevens()) toast([erbij.length && `${erbij.length} ${erbij.length === 1 ? 'training' : 'trainingen'}`, nieuw && `${nieuw} ${nieuw === 1 ? 'schema' : "schema's"}`].filter(Boolean).join(' en ') + (erbij.length || nieuw ? ' teruggezet' : 'Alles stond er al'));
   teken();
 }
 
