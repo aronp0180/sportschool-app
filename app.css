@@ -212,3 +212,11 @@ nav[hidden]{display:none}
 @media(max-height:700px){.voordoen{width:200px}}
 @media(max-height:620px){.voordoen{width:158px;margin-top:8px}.blad:has(.voordoen) h2{font-size:30px}.doe.mee{margin:8px 0 6px}.mee li{padding-top:6px;padding-bottom:6px}.mee~.mut{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.voordoen{display:none}.mee li{animation:none;opacity:1}}
+
+/* Schema's delen met je vriendengroep */
+.deelt{font-size:14px;margin-top:6px}.deelt:not(.mut){color:var(--mark)}
+.deelknop{width:100%;min-height:64px;padding:8px 0;border-radius:0;text-align:left;font-weight:500}.deelknop small{display:block;font-size:14px;font-weight:400}
+.deelknop i{flex:none;width:52px;height:32px;padding:3px;border-radius:16px;background:#34343a}.deelknop i::after{content:"";display:block;width:26px;height:26px;border-radius:50%;background:var(--ink);transition:transform .15s}
+.deelknop[aria-checked=true] i{background:var(--mark)}.deelknop[aria-checked=true] i::after{transform:translateX(20px)}
+@media(prefers-reduced-motion:reduce){.deelknop i::after{transition:none}}
+.item .klein:disabled{opacity:.5}

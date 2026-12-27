@@ -59,12 +59,18 @@ function schemaScherm() {
   if (scherm.chat) return chatScherm();
   const s = G.schemas.find(x => x.id === scherm.open);
   if (s) return scherm.kiezen ? kiesScherm(s) : bewerkScherm(s);
+  if (scherm.groep) return vriendenSchemas();
   return `<div class="top"><h1>Mijn schema's</h1></div><div class="pad">
-    ${G.schemas.map(x => `<div class="item rij"><div><h2>${esc(x.naam)}</h2><p class="mut">${x.items.map(i => esc(G.oefeningen[i.oefening].naam)).join(', ') || 'Nog geen oefeningen'}</p></div>
+    ${G.schemas.map(x => `<div class="item rij"><div><h2>${esc(x.naam)}</h2><p class="mut">${x.items.map(i => esc(G.oefeningen[i.oefening].naam)).join(', ') || 'Nog geen oefeningen'}</p>${deelTekst(x)}</div>
       <button class="alt klein" data-doe="open" data-w="${x.id}">Aanpassen</button></div>`).join('') || '<p class="mut">Je hebt nog geen schema.</p>'}
     ${chatAan ? '<button class="go" data-doe="cOpen">Maak met AI</button>' : ''}
-    <button class="${chatAan ? 'alt' : 'go'}" data-doe="nieuw">Zelf een schema maken</button></div>`;
+    <button class="${chatAan ? 'alt' : 'go'}" data-doe="nieuw">Zelf een schema maken</button>
+    ${accountsAan && A.uid ? '<button class="alt" data-doe="vOpen">Uit je groep</button>' : ''}</div>`;
 }
+
+// Laat per schema zien of je vriendengroep het ziet. Zonder vriendengroep is er niets te delen.
+const deelTekst = s => A.uid && G.groep && s.items.length ? `<p class="deelt ${s.prive ? 'mut' : ''}">${s.prive ? 'Alleen voor jou' : `Gedeeld met ${esc(G.groep.naam)}`}</p>` : '';
+const deelKnop = s => A.uid && G.groep ? `<button class="rij deelknop" role="switch" aria-checked="${!s.prive}" data-doe="vDeel"><span>Delen met ${esc(G.groep.naam)}<small class="mut">Je vrienden kunnen dit schema overnemen, zonder je gewichten.</small></span><i></i></button>` : '';
 
 function bewerkScherm(s) {
   const teller = (i, veld, w, naam) => `<span class="teller"><button data-doe="tel" data-w="${i}" data-v="${veld}" data-d="-1" aria-label="Minder ${naam}">−</button><b>${w}</b><button data-doe="tel" data-w="${i}" data-v="${veld}" data-d="1" aria-label="Meer ${naam}">+</button></span>`;
@@ -75,6 +81,7 @@ function bewerkScherm(s) {
       <div class="drie"><div>${teller(i, 'sets', it.sets, 'sets')}<small>sets</small></div><div>${teller(i, 'reps', reps(it.reps), 'herhalingen')}<small>herhalingen</small></div>
       <label><input class="veld kg" data-kg="${i}" inputmode="decimal" autocomplete="off" placeholder="–" value="${it.kg === undefined ? '' : getal(it.kg)}"><small>${o.eigen ? 'extra kg' : 'start kg'}</small></label></div></div>`; }).join('')}
     <button class="go" data-doe="kies">Oefening toevoegen</button>
+    ${deelKnop(s)}
     <button class="alt" data-doe="verwijder">${scherm.zeker ? 'Zeker weten? Tik nog een keer' : 'Training verwijderen'}</button></div>`;
 }
 
@@ -116,7 +123,7 @@ function neemSchemas(voorstel) {
 const huidig = () => G.schemas.find(x => x.id === scherm.open);
 const DOE = {
   open(b) { scherm.open = b.dataset.w; scherm.zeker = false; },
-  terug() { scherm.open = null; scherm.chat = false; scherm.zeker = false; },
+  terug() { scherm.open = null; scherm.chat = false; scherm.groep = false; scherm.zeker = false; },
   nieuw() { const id = nieuwId(); G.schemas.push({ id, naam: 'Nieuwe training', items: [] }); scherm.open = id; scherm.zeker = false; },
   kies() { scherm.kiezen = true; scherm.zoek = ''; },
   kiesterug() { scherm.kiezen = false; },
