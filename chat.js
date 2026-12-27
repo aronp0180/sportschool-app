@@ -9,7 +9,7 @@ const CHATVRAGEN = [
   { id: 'Doel', vraag: 'Wat is je doel?', keuzes: ['Spieren opbouwen', 'Sterker worden', 'Afvallen', 'Fitter worden'] },
   { id: 'Ervaring', vraag: 'Hoe lang train je al?', keuzes: ['Net begonnen', 'Tot 1 jaar', '1 tot 3 jaar', 'Langer dan 3 jaar'] },
   { id: 'Dagen per week', vraag: 'Hoeveel dagen per week?', keuzes: ['1', '2', '3', '4', '5', '6'], kort: true, toon: a => /^\d$/.test(a) ? `${a}x per week` : a },
-  { id: 'Verdeling', vraag: 'Full body of split?', als: a => a['Dagen per week'] !== '1', keuzes: a => ['Full body', 'Boven en onder', ...(a['Dagen per week'] === '2' ? [] : ['Push, pull, benen', 'Per spiergroep'])] },
+  { id: 'Verdeling', vraag: 'Welke indeling?', als: a => a['Dagen per week'] !== '1', keuzes: a => ['Full body', 'Boven en onder', ...(a['Dagen per week'] === '2' ? [] : ['Push, pull, benen', 'Borst/triceps, rug/biceps, benen/schouders'])], eigen: 'Eigen indeling typen', hulp: 'Bijv. borst, rug, benen' },
   { id: 'Wensen', vraag: 'Nog wensen?', keuzes: [], over: 'Maak schema', hulp: 'Bijv. 8 oefeningen, geen squat' }
 ];
 const chatVragen = () => CHATVRAGEN.filter(v => !v.als || v.als(chat.vragen.antw));
@@ -112,7 +112,7 @@ function vragenBlok() {
   const { stap, antw } = chat.vragen, lijst = chatVragen(), v = lijst[stap], keuzes = typeof v.keuzes === 'function' ? v.keuzes(antw) : v.keuzes;
   return `<div class="rij vraagkop"><span class="mut klein13">${stap + 1} van ${lijst.length}</span><button class="link" data-doe="cVorige">Vorige</button></div>
     <h2>${v.vraag}</h2>
-    ${keuzes.length ? `<div class="ideeen ${v.kort ? 'kort' : ''}">${keuzes.map(k => `<button data-doe="cAntwoord" data-w="${k}">${k}</button>`).join('')}</div>` : ''}
+    ${keuzes.length ? `<div class="ideeen ${v.kort ? 'kort' : ''}">${keuzes.map(k => `<button data-doe="cAntwoord" data-w="${k}">${k}</button>`).join('')}${v.eigen ? `<button data-doe="cEigen">${v.eigen}</button>` : ''}</div>` : ''}
     <button class="${v.over ? 'go' : 'alt'}" data-doe="cAntwoord" data-w="">${v.over || 'Maakt niet uit'}</button>`;
 }
 const chatBegin = () => `<h2>Wat wil je trainen?</h2>
@@ -157,6 +157,7 @@ Object.assign(DOE, {
   },
   cVragen() { chat.vragen = { stap: 0, antw: {} }; tekenChat(true); return false; },
   cAntwoord(b) { beantwoord(b.dataset.w); return false; },
+  cEigen() { $('#ctekst').focus(); return false; },
   cVorige() { if (chat.vragen.stap) chat.vragen.stap--; else chat.vragen = null; tekenChat(true); return false; },
   cOpnieuw() { stuurChat(); return false; },
   cBewaar(b) {
