@@ -7,7 +7,7 @@ const grens = (n, min, max) => Math.min(max, Math.max(min, n));
 const hoofdletter = t => t.charAt(0).toUpperCase() + t.slice(1);
 
 // Een vaste oefening komt pas in je gegevens als je hem kiest. De eerste 26 zitten er vanaf het begin in.
-// Stap = hoeveel kilo er per tik bij komt. Eigen = oefening met je eigen gewicht.
+// Hoeveel kilo er per tik bij komt staat in gewichten.js. Stap is de oude vaste stap en blijft staan voor oudere gegevens. Eigen = oefening met je eigen gewicht.
 const VAST = new Map(OEFENINGEN.map(o => [o.id, o]));
 function neemOefening(id) {
   const { naam, groep, stap, eigen } = VAST.get(id) || {};
