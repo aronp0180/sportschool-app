@@ -89,10 +89,10 @@ function schemaScherm() {
   if (s) return scherm.kiezen ? kiesScherm(s) : bewerkScherm(s);
   return `<div class="top"><h1>Mijn schema's</h1></div><div class="pad">
     ${G.schemas.map(x => `<div class="item rij"><div><h2>${esc(x.naam)}</h2><p class="mut">${x.items.map(i => esc(G.oefeningen[i.oefening].naam)).join(', ') || 'Nog geen oefeningen'}</p></div>
-      <button class="alt klein" data-doe="open" data-w="${x.id}">Aanpassen</button></div>`).join('') || '<p class="mut">Je hebt nog geen trainingen. Spreek je schema in of maak zelf een training.</p>'}
+      <button class="alt klein" data-doe="open" data-w="${x.id}">Aanpassen</button></div>`).join('') || '<p class="mut">Je hebt nog geen trainingen. Spreek je schema in of maak zelf een schema.</p>'}
     ${chatAan ? '<button class="go" data-doe="cOpen">Maak met AI</button>' : ''}
     <button class="${chatAan ? 'alt' : 'go'}" data-doe="vertel">Vertel je schema</button>
-    <button class="alt" data-doe="nieuw">Zelf een training maken</button></div>`;
+    <button class="alt" data-doe="nieuw">Zelf een schema maken</button></div>`;
 }
 
 function vertelScherm() {
