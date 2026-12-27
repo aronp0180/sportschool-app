@@ -132,3 +132,11 @@ h1{font-size:46px;line-height:1.1}h2{font-size:25px;line-height:1.15}
 .staaf{height:8px;margin:7px 0 5px}.staaf svg{display:block;fill:#5c5c66}.rang .ik .staaf svg{fill:var(--mark)}.rang small{font-size:14px;color:var(--mut)}
 .soorten{gap:4px}.soorten button{min-height:52px;padding:0 8px}
 .stappen{display:flex;flex-wrap:wrap;gap:8px}.stappen button{min-width:60px;min-height:52px;padding:0 16px;border-radius:26px;background:var(--soft);font-weight:600;font-variant-numeric:tabular-nums}.stappen button[aria-pressed=true]{background:var(--ink);color:var(--on)}
+
+/* Startscherm zonder account */
+nav[hidden]{display:none}
+.welkom{min-height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:calc(24px + env(safe-area-inset-top)) 0 calc(20px + env(safe-area-inset-bottom))}
+.welkom>div:first-child{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px 24px}
+.welkom svg:not(button svg){width:112px;margin-bottom:22px;fill:var(--ink)}.welkom svg g{fill:var(--mark)}
+.welkom h1{font-size:60px;margin-bottom:8px}.alt.licht{color:var(--ink);min-height:58px;font-weight:600;font-size:17px;border-radius:29px;box-shadow:inset 0 0 0 1.5px #5c5c66}
+.welkom .links{text-align:center;padding:0}

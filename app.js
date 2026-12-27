@@ -16,8 +16,9 @@ const schermen = {
 
 let vorigScherm = '';
 function teken() {
-  const nu = [tab, scherm.open, scherm.kiezen, scherm.vertel, !!scherm.voorstel, G.bezig?.nu, G.bezig?.afronden, trainMenu === 'kies', trainMenu === 'reeks', !!klaar, instellen, !!botsing, accScherm, G.groep?.id, A.uid].join(), hoogte = $('#main').scrollTop;
-  $('#main').innerHTML = schermen[tab]();
+  const nu = [tab, scherm.open, scherm.kiezen, scherm.vertel, !!scherm.voorstel, G.bezig?.nu, G.bezig?.afronden, trainMenu === 'kies', trainMenu === 'reeks', !!klaar, instellen, !!botsing, accScherm, G.groep?.id, A.uid, moetInloggen()].join(), hoogte = $('#main').scrollTop;
+  $('#main').innerHTML = moetInloggen() ? startInlogScherm() : schermen[tab]();
+  $('#nav').hidden = moetInloggen();
   $('#nieuw').innerHTML = nieuwBalk();
   $('#nav').innerHTML = [['trainen', 'Trainen', 'M3 12h18M7 7v10M17 7v10M4 9.5v5M20 9.5v5'], ['schemas', "Schema's", 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01'], ...(accountsAan ? [['groep', 'Groep', 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6.2M18 14.5c2.2.8 3.5 2.8 3.5 5.5']] : []), ['dashboard', 'Dashboard', 'M4 19V11M10 19V5M16 19v-6M21 19H3']]
     .map(([k, t, vorm]) => `<button data-tab="${k}" ${k === tab ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${vorm}"/></svg>${t}</button>`).join('');
