@@ -176,3 +176,10 @@ nav[hidden]{display:none}
 .hoog{align-items:flex-start}.rond{flex:none;width:46px;height:46px;padding:0;border-radius:50%;background:var(--soft);display:grid;place-items:center}.rond svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
 .wissel{padding-bottom:0}
 .blad .keus{margin:12px 0 18px;background:#000}
+
+/* Tip voor het beginscherm */
+.tip{display:flex;align-items:center;margin:8px 24px 4px;background:var(--soft);border-radius:18px}.tip button:first-child{flex:1;text-align:left;padding:12px 0 12px 16px}.tip b,.tip span{display:block}.tip b{font-weight:600}.tip span{font-size:14px}
+.tip button:last-child{flex:none;width:48px;height:48px;padding:0;display:grid;place-items:center;color:var(--mut)}.tip svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.tipknop{justify-self:center;padding:0 12px}
+@media(max-height:620px){.welkom:has(.tipknop) .pad{gap:9px}.welkom:has(.tipknop) svg:not(button svg){width:68px;margin-bottom:10px}}
+.doe{list-style:none;counter-reset:s;margin:16px 0;padding:0}.doe li{counter-increment:s;display:block;position:relative;padding:14px 0 14px 40px;border-top:1px solid #2c2c31}.doe li::before{content:counter(s);position:absolute;left:4px;font-family:var(--sport);font-size:22px;line-height:1.1;color:var(--mark)}.doe b{font-weight:600}
