@@ -9,7 +9,7 @@ const DB = 'https://firestore.googleapis.com/v1/', DOCS = `projects/${FIREBASE.p
 let A = {};
 let sessie = 0;                  // Verandert bij in- en uitloggen, zodat oud werk stopt.
 let accStand = 'bezig', accFout = '', accLoopt = false, accNogEens = false, accTimer, accDicht = false;
-let accScherm = null;            // null, 'inlog', 'maak', 'vergeten', 'samen', 'anders' of 'weg'
+let accScherm = null;            // null, 'inlog', 'maak', 'vergeten', 'anders' of 'weg'
 let accVeld = { email: '', ww: '' }, accMelding = '', accBezig = false, accNieuw = null, privacyOpen = false;
 let zekerUit = false, zekerLeeg = false, zekerWegG = false;
 
@@ -223,6 +223,7 @@ async function accountNu() {
       A.laatst = Date.now();
       await bewaarAccount();
       zetAccStand('goed');
+      if (moetNaam() && !$('#mijnnaam')) teken();
       await deelMetGroep();
       break;
     }
@@ -281,12 +282,10 @@ function accountScherm() {
   const email = `<label class="mut">E-mailadres<input class="veld" id="aemail" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(accVeld.email)}"></label>`;
   const ww = nieuw => `<label class="mut">Wachtwoord${nieuw ? ', minstens 8 tekens' : ''}<input class="veld" id="aww" type="password" autocomplete="${nieuw ? 'new' : 'current'}-password" value="${esc(accVeld.ww)}"></label>`;
   const knop = t => `<button class="go" type="submit" ${accBezig ? 'disabled' : ''}>${accBezig ? 'Even geduld...' : t}</button>`;
-  if (accScherm === 'samen') return `${kop('Bijna klaar', 'Trainingen gevonden')}<div class="pad"><p>Op dit apparaat staan al ${telling(G)}. Wil je die toevoegen aan je account?</p>
-    <button class="go" data-doe="aSamen">Toevoegen</button><button class="alt" data-doe="aLeeg">${zekerLeeg ? 'Zeker weten? Ze worden hier gewist' : 'Niet toevoegen'}</button></div>`;
   if (accScherm === 'anders') return `${kop('Let op', 'Ander account')}<div class="pad"><p>Op dit apparaat staan nog trainingen van <span class="mail">${esc(A.email)}</span>. Ga je verder, dan verdwijnen die hier. Wat al online stond, blijft in dat account.</p>
     <button class="alt" data-doe="aLeeg">${zekerLeeg ? 'Zeker weten? Tik nog een keer' : 'Verder met het andere account'}</button></div>`;
   if (accScherm === 'vergeten') return `${kop('Account', 'Wachtwoord vergeten')}<form class="pad" id="accform" novalidate><p class="mut">Je krijgt een mail met een link om een nieuw wachtwoord te kiezen.</p>${email}${fout}${knop('Stuur de mail')}</form>`;
-  if (accScherm === 'weg') return `${kop('Account', 'Account verwijderen')}<form class="pad" id="accform" novalidate><p>Je account en alles wat online staat, worden gewist. Je verdwijnt ook uit je groep. Dit kun je niet terugdraaien.</p><p class="mut">Wat op dit apparaat staat, blijft hier staan.</p>
+  if (accScherm === 'weg') return `${kop('Account', 'Account verwijderen')}<form class="pad" id="accform" novalidate><p>Je account en alles wat online staat, worden gewist. Ook je trainingen op dit apparaat verdwijnen, en je gaat uit je groep. Dit kun je niet terugdraaien.</p><p class="mut">Wil je je trainingen houden? Tik dan eerst bij Dashboard op Kopie bewaren.</p>
     ${A.google ? `${fout}<p class="mut">Google vraagt je eerst om te bevestigen dat jij het bent. Daarna wordt je account meteen verwijderd.</p>${googleKnop('aGoogleWeg', zekerWegG ? 'Zeker weten? Tik nog een keer' : 'Bevestigen en verwijderen')}` : `${ww()}${fout}${knop('Definitief verwijderen')}`}</form>`;
   const maak = accScherm === 'maak', google = FIREBASE.googleId ? `${googleKnop('aGoogle', 'Doorgaan met Google')}<p class="mut of">of met e-mail</p>` : '';
   return `${kop('Account', maak ? 'Account maken' : 'Inloggen')}<form class="pad" id="accform" novalidate>${google}${email}${ww(maak)}${fout}${knop(maak ? 'Account maken' : 'Inloggen')}
@@ -294,30 +293,44 @@ function accountScherm() {
       : '<button class="alt" type="button" data-doe="aMaak">Account maken</button><button class="link links" type="button" data-doe="aVergeten">Wachtwoord vergeten?</button>'}</form>`;
 }
 
-const heeftIets = () => !!(G.trainingen.length || G.schemas.length || G.bezig);
-
 // Zonder account kom je alleen op het startscherm. Een lopende training mag je eerst afmaken.
 const moetInloggen = () => accountsAan && !A.uid && !opslagFout && !G.bezig && !klaar;
+// Vraagt na het inloggen eenmalig je naam. Dat kan pas als bekend is dat die nog niet in je account staat.
+let naamVeld = null;
+const moetNaam = () => !!A.uid && !!A.basis && !G.naam && !G.bezig && !klaar;
+const naamScherm = () => `<div class="top"><p class="mut">Welkom bij TrainClub</p><h1>Hoe heet je?</h1></div><form class="pad" id="naamform" novalidate>
+  <label class="mut">Je naam<input class="veld" id="mijnnaam" maxlength="30" autocomplete="name" enterkeyhint="done" value="${esc(naamVeld ?? A.naam ?? '')}"></label>
+  <button class="go" type="submit">Verder</button><p class="mut">Je ziet je naam op het startscherm. Word je lid van een groep, dan ziet die groep hem ook.</p></form>`;
+function bewaarNaam() {
+  const naam = (naamVeld ?? A.naam ?? '').trim().slice(0, 30);
+  if (!naam) return toast('Vul je naam in');
+  G.naam = naam; naamVeld = null; tab = 'trainen';
+  document.activeElement?.blur();
+  bewaarGegevens();
+  teken();
+}
+
 function startInlogScherm() {
   if (accScherm) return accountScherm();
   return `<div class="welkom"><div><svg viewBox="60 90 392 326" aria-hidden="true"><path d="M84 164h344a14 14 0 0 1 14 14v20a14 14 0 0 1-14 14H286v182a14 14 0 0 1-14 14h-32a14 14 0 0 1-14-14V212H84a14 14 0 0 1-14-14v-20a14 14 0 0 1 14-14z"/><g><rect x="140" y="98" width="44" height="180" rx="14"/><rect x="94" y="124" width="36" height="128" rx="14"/><rect x="328" y="98" width="44" height="180" rx="14"/><rect x="382" y="124" width="36" height="128" rx="14"/></g></svg>
     <h1>TrainClub</h1><p class="mut">Log je trainingen en vergelijk met je groep.</p></div>
-    <div class="pad">${heeftIets() ? `<p>Op dit apparaat staan al ${telling(G)}. Die kun je meenemen naar je account.</p>` : ''}${accMelding ? `<p role="alert">${esc(accMelding)}</p>` : ''}
+    <div class="pad">${accMelding ? `<p role="alert">${esc(accMelding)}</p>` : ''}
     ${FIREBASE.googleId ? `${googleKnop('aGoogle', 'Doorgaan met Google')}<p class="mut of">of met e-mail</p>` : ''}
-    <button class="alt licht" data-doe="aMaak">Account maken</button><button class="alt licht" data-doe="aInlog">Inloggen</button>
-    ${heeftIets() ? '<button class="link links" data-doe="kBewaar">Kopie van mijn trainingen bewaren</button>' : ''}</div></div>`;
+    <button class="alt licht" data-doe="aMaak">Account maken</button><button class="alt licht" data-doe="aInlog">Inloggen</button></div></div>`;
 }
 
 // Koppelt dit apparaat aan een account en haalt daarna alles op.
-async function koppel(nieuw, leeg) {
+// Wat er nog zonder account op dit apparaat stond, gaat niet mee.
+async function koppel(nieuw) {
   sessie++;
   if (!A.uid) tab = 'trainen';
-  if (leeg) G = nieuweGegevens();
-  delete G.groep;
+  G = nieuweGegevens();
+  online = {}; botsing = null;   // De oude opslag op GitHub stopt hier, zodat die niet leeg wordt overschreven.
   groepStand = null;
   A = { ...nieuw, bekend: {} };
   accNieuw = null; accScherm = null; accVeld = { email: '', ww: '' }; accMelding = ''; accStand = 'bezig'; accFout = ''; zekerLeeg = false; klaar = null;
   await bewaarAccount();
+  await opslag.schrijf('online', {});
   toast('Je bent ingelogd');
   teken();
   accountNu();
@@ -334,7 +347,6 @@ async function verwerkInlog(nieuw, wat) {
     accountNu();
   }
   else if (A.uid) { accNieuw = nieuw; accScherm = 'anders'; }
-  else if (wat === 'inlog' && heeftIets()) { accNieuw = nieuw; accScherm = 'samen'; }
   else await koppel(nieuw);
 }
 
@@ -353,7 +365,7 @@ async function naarGoogle(wat) {
     await wachtrij;
     await opslag.schrijf('google', poging);
     location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
-      client_id: FIREBASE.googleId, redirect_uri: terugAdres(), response_type: 'id_token', scope: 'openid email', hl: 'nl',
+      client_id: FIREBASE.googleId, redirect_uri: terugAdres(), response_type: 'id_token', scope: 'openid email profile', hl: 'nl',
       state: poging.state, nonce: await sha256(poging.nonce), ...(A.uid ? { login_hint: A.email } : { prompt: 'select_account' })
     }));
   } catch { accBezig = false; accMelding = 'Dat lukt nu niet. Probeer het nog eens.'; teken(); }
@@ -379,7 +391,7 @@ async function terugVanGoogle() {
     if (inhoud?.nonce !== await sha256(poging.nonce)) throw new AccountFout(FOUTEN.MISSING_OR_INVALID_NONCE);
     const d = await inlogVraag('signInWithIdp', { postBody: new URLSearchParams({ id_token: bewijs, providerId: 'google.com', nonce: poging.nonce }).toString(), requestUri: terugAdres(), returnSecureToken: true, returnIdpCredential: true });
     if (!d.idToken) throw new AccountFout('Er is al een account met dit e-mailadres. Log in met je wachtwoord.');
-    await verwerkInlog({ uid: d.localId, email: d.email, google: true, ...tokens(d) }, poging.wat === 'maak' && !d.isNewUser ? 'inlog' : poging.wat);
+    await verwerkInlog({ uid: d.localId, email: d.email, google: true, naam: (d.displayName || '').slice(0, 30), ...tokens(d) }, poging.wat === 'maak' && !d.isNewUser ? 'inlog' : poging.wat);
   } catch (e) { accMelding = e instanceof AccountFout ? e.message : 'Dat lukt nu niet. Controleer je internet en probeer het nog eens.'; }
   accBezig = false;
   teken();
@@ -424,6 +436,7 @@ async function verwijderAccount(nieuw) {
     await bewaarAccount();
     await inlogVraag('delete', { idToken: A.token });
     sessie++;
+    G = nieuweGegevens(); groepStand = null; klaar = null;
     A = {}; accScherm = null; accVeld = { email: '', ww: '' };
     await bewaarAccount();
     toast('Je account is verwijderd');
@@ -451,8 +464,7 @@ Object.assign(DOE, {
   aGoogleWeg() { if (!zekerWegG) { zekerWegG = true; return; } naarGoogle('weg'); return false; },
   aPrivacy() { privacyOpen = !privacyOpen; },
   aSluit() { accScherm = accScherm === 'vergeten' ? 'inlog' : null; accNieuw = null; accMelding = ''; accVeld.ww = ''; zekerLeeg = false; },
-  aSamen() { koppel(accNieuw); return false; },
-  aLeeg() { if (!zekerLeeg) { zekerLeeg = true; return; } koppel(accNieuw, true); return false; },
+  aLeeg() { if (!zekerLeeg) { zekerLeeg = true; return; } koppel(accNieuw); return false; },
   aWeg() { accVeld.ww = ''; naarAccount('weg'); },
   aUit() {
     const vuil = G.bezig || verschil().length ? 'vuil' : 'schoon';
@@ -475,8 +487,8 @@ Object.assign(DOE, {
   }
 });
 
-document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'accform') accountVerstuur(); });
-document.addEventListener('input', e => { if (e.target.id === 'aemail') accVeld.email = e.target.value; if (e.target.id === 'aww') accVeld.ww = e.target.value; });
+document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'accform') accountVerstuur(); if (e.target.id === 'naamform') bewaarNaam(); });
+document.addEventListener('input', e => { if (e.target.id === 'aemail') accVeld.email = e.target.value; if (e.target.id === 'aww') accVeld.ww = e.target.value; if (e.target.id === 'mijnnaam') naamVeld = e.target.value; });
 document.addEventListener('change', e => { if (e.target.id === 'kopie' && e.target.files[0]) zetKopieTerug(e.target.files[0]); });
 addEventListener('online', accountKijk);
 // Terug met de terugknop vanaf Google: maak de knoppen weer bruikbaar.

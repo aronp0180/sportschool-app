@@ -109,7 +109,7 @@ function dashboardScherm() {
   return `${weekBlok()}${opslagFout ? '<p class="pad" role="alert">Opslaan lukt niet op dit apparaat.</p>' : ''}${dringend ? `<div class="pad">${onlineBlok()}</div>` : ''}${accDringend ? `<div class="pad">${accountBlok()}</div>` : ''}
     ${grafiekBlok()}${recordBlok()}${geschiedenisBlok()}
     <div class="pad">${accountsAan && !accDringend ? accountBlok() : ''}${metGithub && !dringend ? onlineBlok() : ''}
-      <label class="mut">Je naam, voor de begroeting<input class="veld" id="ikben" value="${esc(G.naam || '')}" maxlength="20" autocomplete="given-name"></label>
+      <label class="mut">Je naam<input class="veld" id="ikben" value="${esc(G.naam || '')}" maxlength="30" autocomplete="given-name"></label>
       ${kopieBlok()}${wisBlok()}
       <h2>App</h2><button class="alt" id="ververs">App vernieuwen</button></div>`;
 }
