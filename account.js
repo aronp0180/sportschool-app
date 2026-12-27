@@ -193,7 +193,7 @@ async function zetVerschil() {
   }
 }
 
-const isDruk = () => scherm.open || scherm.vertel || trainMenu || slaatOp || document.activeElement?.matches('input,textarea,select');
+const isDruk = () => scherm.open || scherm.vertel || trainMenu || tipOpen || slaatOp || document.activeElement?.matches('input,textarea,select');
 
 function accountStraks() {
   if (!A.uid) return;
@@ -223,6 +223,7 @@ async function accountNu() {
       A.laatst = Date.now();
       await bewaarAccount();
       zetAccStand('goed');
+      if (A.naam && !G.naam) { G.naam = A.naam; delete A.naam; await bewaarAccount(); bewaarGegevens(); if (!isDruk()) teken(); }   // Google weet je naam al.
       if (moetNaam() && !$('#mijnnaam')) teken();
       await deelMetGroep();
       break;
@@ -309,14 +310,14 @@ function accountScherm() {
 
 // Zonder account kom je alleen op het startscherm. Een lopende training mag je eerst afmaken.
 const moetInloggen = () => accountsAan && !A.uid && !opslagFout && !G.bezig && !klaar;
-// Vraagt na het inloggen eenmalig je naam. Dat kan pas als bekend is dat die nog niet in je account staat.
+// Vraagt na het inloggen eenmalig je naam, behalve als Google die al gaf. Dat kan pas als bekend is dat die nog niet in je account staat.
 let naamVeld = null;
-const moetNaam = () => !!A.uid && !!A.basis && !G.naam && !G.bezig && !klaar;
+const moetNaam = () => !!A.uid && !!A.basis && !G.naam && !A.naam && !G.bezig && !klaar;
 const naamScherm = () => `<div class="top"><p class="mut">Welkom bij TrainClub</p><h1>Hoe heet je?</h1></div><form class="pad" id="naamform" novalidate>
-  <label class="mut">Je naam<input class="veld" id="mijnnaam" maxlength="30" autocomplete="name" enterkeyhint="done" value="${esc(naamVeld ?? A.naam ?? '')}"></label>
+  <label class="mut">Je naam<input class="veld" id="mijnnaam" maxlength="30" autocomplete="name" enterkeyhint="done" value="${esc(naamVeld ?? '')}"></label>
   <button class="go" type="submit">Verder</button><p class="mut">Je ziet je naam op het startscherm. Word je lid van een groep, dan ziet die groep hem ook.</p></form>`;
 function bewaarNaam() {
-  const naam = (naamVeld ?? A.naam ?? '').trim().slice(0, 30);
+  const naam = (naamVeld ?? '').trim().slice(0, 30);
   if (!naam) return toast('Vul je naam in');
   G.naam = naam; naamVeld = null; tab = 'trainen';
   document.activeElement?.blur();
@@ -330,7 +331,7 @@ function startInlogScherm() {
     <h1>TrainClub</h1><p class="mut">Log je trainingen en vergelijk met je groep.</p></div>
     <div class="pad">${accMelding ? `<p role="alert">${esc(accMelding)}</p>` : ''}
     ${FIREBASE.googleId ? `${googleKnop('aGoogle', 'Doorgaan met Google')}<p class="mut of">of met e-mail</p>` : ''}
-    <button class="alt licht" data-doe="aMaak">Account maken</button><button class="alt licht" data-doe="aInlog">Inloggen</button></div></div>`;
+    <button class="alt licht" data-doe="aMaak">Account maken</button><button class="alt licht" data-doe="aInlog">Inloggen</button>${tipKnop()}</div></div>`;
 }
 
 // Koppelt dit apparaat aan een account en haalt daarna alles op.
