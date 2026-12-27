@@ -296,10 +296,8 @@ function accountScherm() {
 
 const heeftIets = () => !!(G.trainingen.length || G.schemas.length || G.bezig);
 
-// Zonder account kom je eerst op het startscherm. Een lopende training gaat altijd voor.
-// Staan er al trainingen op dit apparaat, dan kun je er ook zonder account nog bij, bijvoorbeeld zonder bereik.
-let zonderAccount = false;
-const moetInloggen = () => accountsAan && !A.uid && !opslagFout && !zonderAccount && !G.bezig && !klaar;
+// Zonder account kom je alleen op het startscherm. Een lopende training mag je eerst afmaken.
+const moetInloggen = () => accountsAan && !A.uid && !opslagFout && !G.bezig && !klaar;
 function startInlogScherm() {
   if (accScherm) return accountScherm();
   return `<div class="welkom"><div><svg viewBox="60 90 392 326" aria-hidden="true"><path d="M84 164h344a14 14 0 0 1 14 14v20a14 14 0 0 1-14 14H286v182a14 14 0 0 1-14 14h-32a14 14 0 0 1-14-14V212H84a14 14 0 0 1-14-14v-20a14 14 0 0 1 14-14z"/><g><rect x="140" y="98" width="44" height="180" rx="14"/><rect x="94" y="124" width="36" height="128" rx="14"/><rect x="328" y="98" width="44" height="180" rx="14"/><rect x="382" y="124" width="36" height="128" rx="14"/></g></svg>
@@ -307,7 +305,7 @@ function startInlogScherm() {
     <div class="pad">${heeftIets() ? `<p>Op dit apparaat staan al ${telling(G)}. Die kun je meenemen naar je account.</p>` : ''}${accMelding ? `<p role="alert">${esc(accMelding)}</p>` : ''}
     ${FIREBASE.googleId ? `${googleKnop('aGoogle', 'Doorgaan met Google')}<p class="mut of">of met e-mail</p>` : ''}
     <button class="alt licht" data-doe="aMaak">Account maken</button><button class="alt licht" data-doe="aInlog">Inloggen</button>
-    ${heeftIets() ? '<button class="link links" data-doe="aLater">Later, eerst naar mijn trainingen</button>' : ''}</div></div>`;
+    ${heeftIets() ? '<button class="link links" data-doe="kBewaar">Kopie van mijn trainingen bewaren</button>' : ''}</div></div>`;
 }
 
 // Koppelt dit apparaat aan een account en haalt daarna alles op.
@@ -426,7 +424,7 @@ async function verwijderAccount(nieuw) {
     await bewaarAccount();
     await inlogVraag('delete', { idToken: A.token });
     sessie++;
-    A = {}; accScherm = null; accVeld = { email: '', ww: '' }; zonderAccount = false;
+    A = {}; accScherm = null; accVeld = { email: '', ww: '' };
     await bewaarAccount();
     toast('Je account is verwijderd');
   } finally { accDicht = false; }
@@ -449,7 +447,6 @@ Object.assign(DOE, {
   aMaak() { naarAccount('maak'); },
   aInlog() { if (A.uid) accVeld.email = A.email; naarAccount('inlog'); },
   aVergeten() { naarAccount('vergeten'); },
-  aLater() { zonderAccount = true; accMelding = ''; },
   aGoogle() { naarGoogle(accScherm === 'maak' ? 'maak' : 'inlog'); return false; },
   aGoogleWeg() { if (!zekerWegG) { zekerWegG = true; return; } naarGoogle('weg'); return false; },
   aPrivacy() { privacyOpen = !privacyOpen; },
@@ -461,7 +458,7 @@ Object.assign(DOE, {
     const vuil = G.bezig || verschil().length ? 'vuil' : 'schoon';
     if (zekerUit !== vuil) { zekerUit = vuil; if (vuil === 'vuil') accountNu(); return; }
     sessie++;
-    G = nieuweGegevens(); A = {}; groepStand = null; zekerUit = false; klaar = null; zonderAccount = false;
+    G = nieuweGegevens(); A = {}; groepStand = null; zekerUit = false; klaar = null;
     bewaarAccount().then(() => toast('Je bent uitgelogd'), () => toast('Opslaan is niet gelukt'));
     teken();
     return false;
