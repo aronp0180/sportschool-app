@@ -79,7 +79,9 @@ function bewaarAccount() {
   return klus;
 }
 
-const basisVan = g => ({ versie: 1, oefeningen: g.oefeningen, schemas: g.schemas, gewicht: g.gewicht, naam: g.naam || undefined, groep: g.groep || undefined, algemeen: g.algemeen || undefined });
+// Je vriendengroepen. Een oudere versie bewaarde er maar één, in "groep".
+const groepenVan = b => (Array.isArray(b?.groepen) ? b.groepen : b?.groep ? [b.groep] : []).filter(g => goedId(g?.id) && typeof g.naam === 'string');
+const basisVan = g => ({ versie: 1, oefeningen: g.oefeningen, schemas: g.schemas, gewicht: g.gewicht, naam: g.naam || undefined, groepen: groepenVan(g), algemeen: g.algemeen || undefined });
 const tekstVan = x => JSON.stringify(x);
 
 // Voegt twee versies samen. "oud" is wat er de vorige keer online stond.
@@ -99,7 +101,10 @@ function voegSamen(oud, hier, daar) {
     if (!vind(daar, h.id) && (!o || tekstVan(o) !== tekstVan(h))) schemas.push(h);
   }
   const los = veld => !oud ? daar[veld] ?? hier[veld] : tekstVan(hier[veld]) === tekstVan(oud[veld]) ? daar[veld] : hier[veld];
-  return { oefeningen, schemas, gewicht: los('gewicht') || [], naam: los('naam'), groep: los('groep'), algemeen: los('algemeen') };
+  // Een groep die ergens is verlaten, komt niet terug. Schreef een oudere versie "daar", dan kent die niet al je groepen.
+  const had = groepenVan(oud), mijn = groepenVan(hier), hun = groepenVan(daar), bij = (lijst, g) => lijst.some(x => x.id === g.id);
+  const groepen = [...mijn.filter(g => bij(hun, g) || !bij(had, g) || !daar.groepen), ...hun.filter(g => !bij(mijn, g) && !bij(had, g))];
+  return { oefeningen, schemas, gewicht: los('gewicht') || [], naam: los('naam'), groepen, algemeen: los('algemeen') };
 }
 
 // Controleert gegevens die van buiten komen, voordat de app ze gebruikt.
@@ -286,7 +291,7 @@ function accountPagina() {
 
 const PRIVACY = `<div class="uitleg mut"><p>De app bewaart je e-mailadres, je naam en je trainingen. Dat is nodig om je account te laten werken. Er zijn geen advertenties en je gegevens worden niet verkocht.</p>
   <p>Alles staat bij Firebase, een dienst van Google. Andere gebruikers kunnen er niet bij. De maker van de app kan er als beheerder technisch wel bij.</p>
-  <p>Word je lid van een groep, dan ziet die groep je naam, je totalen per week en per oefening je record en je laatste keer. Je vriendengroep ziet ook je schema's, zonder gewichten. Dat kun je per schema uitzetten. In de groep Iedereen zitten alle gebruikers die daar lid van zijn geworden. Die groep ziet je schema's niet. Je kunt een groep altijd verlaten.</p>
+  <p>Word je lid van een groep, dan ziet die groep je naam, je totalen per week en per oefening je record en je laatste keer. Je vriendengroepen zien ook je schema's, zonder gewichten. Dat kun je per schema uitzetten. In de groep Iedereen zitten alle gebruikers die daar lid van zijn geworden. Die groep ziet je schema's niet. Je kunt een groep altijd verlaten.</p>
   <p>Bij Account kun je een kopie van je gegevens bewaren en je account met alles erin verwijderen.</p></div>`;
 
 const googleKnop = (doe, t) => `<button class="google" type="button" data-doe="${doe}" ${accBezig ? 'disabled' : ''}><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>${accBezig ? 'Even geduld...' : t}</button>`;
@@ -462,8 +467,8 @@ async function verwijderAccount(nieuw) {
 async function zetKopieTerug(bestand) {
   const g = lees(await bestand.text())?.gegevens;
   if (!g || !goedeBasis(g) || !Array.isArray(g.trainingen) || !g.trainingen.every(goedeTraining)) return toast('Dit is geen kopie van deze app');
-  const erbij = g.trainingen.filter(t => !G.trainingen.some(x => x.id === t.id)), { groep, algemeen } = G;
-  Object.assign(G, voegSamen(null, basisVan(g), basisVan(G)), { groep, algemeen });
+  const erbij = g.trainingen.filter(t => !G.trainingen.some(x => x.id === t.id)), { algemeen } = G, groepen = groepenVan(G);
+  Object.assign(G, voegSamen(null, basisVan(g), basisVan(G)), { groepen, algemeen });
   G.trainingen.push(...erbij);
   maakHeel();
   if (await bewaarGegevens()) toast(erbij.length ? `${erbij.length} ${erbij.length === 1 ? 'training' : 'trainingen'} teruggezet` : 'Alle trainingen stonden er al');

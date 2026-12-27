@@ -220,3 +220,5 @@ nav[hidden]{display:none}
 .deelknop[aria-checked=true] i{background:var(--mark)}.deelknop[aria-checked=true] i::after{transform:translateX(20px)}
 @media(prefers-reduced-motion:reduce){.deelknop i::after{transition:none}}
 .item .klein:disabled{opacity:.5}
+.groepen{display:flex;flex-wrap:wrap;gap:8px}.groepen button{min-width:48px;padding:6px 18px;border-radius:24px;background:var(--soft);color:var(--mut);font-weight:500;overflow-wrap:anywhere}.groepen button[aria-pressed=true]{background:var(--ink);color:var(--on)}
+.blad .groepen{margin:12px 0 18px}.blad .groepen button:not([aria-pressed=true]){background:#000}
