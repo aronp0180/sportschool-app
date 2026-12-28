@@ -26,7 +26,7 @@ const opslagScherm = () => `<div class="top"><h1>Opslaan lukt niet</h1></div><di
 
 let vorigScherm = '';
 function tekenScherm() {
-  const nu = [tab, scherm.open, scherm.kiezen, scherm.chat, scherm.groep, G.bezig?.nu, G.bezig?.afronden, trainMenu === 'kies', trainMenu === 'reeks', !!klaar, accScherm, groepNu()?.id, keuzeNu(), A.uid, moetInloggen(), moetNaam()].join(), hoogte = $('#main').scrollTop;
+  const nu = [tab, scherm.open, scherm.kiezen, scherm.chat, scherm.groep, scherm.standaard, scherm.stSoort, G.bezig?.nu, G.bezig?.afronden, trainMenu === 'kies', trainMenu === 'reeks', !!klaar, accScherm, groepNu()?.id, keuzeNu(), A.uid, moetInloggen(), moetNaam()].join(), hoogte = $('#main').scrollTop;
   $('#main').innerHTML = (opslagFout ? opslagScherm() : moetInloggen() ? startInlogScherm() : moetNaam() ? naamScherm() : schermen[tab]()) + tipBlad();
   $('#nav').hidden = opslagFout || moetInloggen() || moetNaam();
   $('#nieuw').innerHTML = nieuwBalk();
@@ -121,7 +121,7 @@ document.addEventListener('click', e => {
   if (b.dataset.doe !== 'aGoogleWeg') zekerWegG = false;
   if (b.id === 'vernieuw' || b.id === 'ververs') vernieuw();
   else if (b.dataset.tab) {
-    klaar = null; trainMenu = null; groepMelding = ''; scherm.groep = false;
+    klaar = null; trainMenu = null; groepMelding = ''; scherm.groep = false; scherm.standaard = false;
     if (accScherm && !accBezig) { DOE.aSluit(); accScherm = null; }
     if (b.dataset.tab === tab) { DOE.terug(); scherm.kiezen = false; }
     if (b.dataset.tab === 'account' && tab !== 'account') vanTab = tab;

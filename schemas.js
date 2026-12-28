@@ -66,6 +66,7 @@ const reps = n => n || 'max';
 // De manieren om aan een schema te komen: [actie, titel, uitleg]. Ze staan in het blad onder "Nieuw schema", en los op het scherm zolang je nog geen schema hebt.
 const nieuwOpties = () => [
   ...(chatAan ? [['cOpen', 'Maak met AI', 'Vertel wat je wilt trainen']] : []),
+  ['stOpen', "Standaard schema's", 'Full body, push/pull of split'],
   ...(accountsAan && A.uid ? [['vOpen', 'Uit je groep', 'Neem een schema van een ander']] : []),
   ['nieuw', 'Zelf maken', 'Begin leeg en kies je oefeningen']
 ];
@@ -77,6 +78,7 @@ function schemaScherm() {
   if (scherm.chat) return chatScherm();
   const s = G.schemas.find(x => x.id === scherm.open);
   if (s) return scherm.kiezen ? kiesScherm(s) : bewerkScherm(s);
+  if (scherm.standaard) return standaardScherm();
   if (scherm.groep) return vriendenSchemas();
   return `<div class="top"><h1>Schema's</h1></div><div class="pad">
     ${G.schemas.length ? '<button class="go" id="nieuwknop" data-doe="sNieuw" aria-haspopup="dialog">Nieuw schema</button>' : `<p class="mut">Je hebt nog geen schema. Hoe wil je beginnen?</p>${nieuwKeuzes()}`}
@@ -170,7 +172,7 @@ const DOE = {
   open(b) { scherm.open = b.dataset.w; scherm.zeker = false; },
   sNieuw() { scherm.nieuw = true; },
   sNieuwDicht() {},
-  terug() { scherm.open = null; scherm.chat = false; scherm.groep = false; scherm.zeker = false; },
+  terug() { scherm.open = null; scherm.chat = false; scherm.groep = false; scherm.standaard = false; scherm.zeker = false; },
   nieuw() { const id = nieuwId(); G.schemas.push({ id, naam: 'Nieuwe training', items: [] }); scherm.open = id; scherm.zeker = false; },
   kies() { scherm.kiezen = true; scherm.zoek = ''; },
   kiesterug() { scherm.kiezen = false; },
