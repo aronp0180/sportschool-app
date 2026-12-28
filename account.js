@@ -9,9 +9,9 @@ const DB = 'https://firestore.googleapis.com/v1/', DOCS = `projects/${FIREBASE.p
 let A = {};
 let sessie = 0;                  // Verandert bij in- en uitloggen, zodat oud werk stopt.
 let accStand = 'bezig', accFout = '', accLoopt = false, accNogEens = false, accTimer, accDicht = false;
-let accScherm = null;            // null, 'inlog', 'maak', 'vergeten', 'anders' of 'weg'
+let accScherm = null;            // null, 'inlog', 'maak', 'vergeten', 'anders', 'weg' of 'leeg'
 let accVeld = { email: '', ww: '' }, accMelding = '', accBezig = false, accNieuw = null, privacyOpen = false;
-let zekerUit = false, zekerLeeg = false, zekerWegG = false, zekerWis = false;
+let zekerUit = false, zekerLeeg = false, zekerWegG = false, wisTekst = '';
 
 class AccountFout extends Error {}
 const FOUTEN = {
@@ -307,10 +307,10 @@ function kopieTekst() {
   const { bezig, gewist, ...rest } = G;
   return JSON.stringify({ app: 'trainingslog', versie: 1, gegevens: rest }, null, 1);
 }
-function wisBlok() {
-  const n = G.trainingen.length;
-  return n ? `<h2>Testtrainingen wissen</h2><p class="mut">Wist alle opgeslagen trainingen (${n}). Je schema's en oefeningen blijven staan.</p>
-    <button class="alt" data-doe="oWis">${zekerWis ? 'Zeker weten? Tik nog een keer' : 'Alle trainingen wissen'}</button>` : '';
+// Opnieuw beginnen staat alleen in beeld als er iets te wissen valt. De uitleg en de bevestiging staan op een eigen scherm.
+function leegBlok() {
+  return G.trainingen.length || G.schemas.length ? `<h2>Opnieuw beginnen</h2><p class="mut">Wist al je trainingen en al je schema's.${A.uid ? ' Je account blijft bestaan.' : ''}</p>
+    <button class="alt" data-doe="leegOpen">Alles leeghalen</button>` : '';
 }
 
 // Het accountscherm open je met de knop rechtsboven op Trainen en Dashboard.
@@ -321,7 +321,7 @@ function accountPagina() {
   return `<div class="top"><div class="rij"><span class="mut">Account</span><button class="link" data-tab="${vanTab}">Terug</button></div><h1 class="wie">${esc(G.naam || 'Instellingen')}</h1></div>
     <div class="pad">${accountsAan ? accountBlok() : ''}
       <label class="mut">Je naam<input class="veld" id="ikben" value="${esc(G.naam || '')}" maxlength="30" autocomplete="name"></label>
-      ${kopieBlok()}<h2>App</h2><button class="alt" id="ververs">App vernieuwen</button>${wisBlok()}
+      ${kopieBlok()}<h2>App</h2><button class="alt" id="ververs">App vernieuwen</button>${leegBlok()}
       ${A.uid ? '<button class="alt ruim" data-doe="aWeg">Account verwijderen</button>' : ''}</div>`;
 }
 
@@ -340,6 +340,16 @@ function accountScherm() {
   const knop = t => `<button class="go" type="submit" ${accBezig ? 'disabled' : ''}>${accBezig ? 'Even geduld...' : t}</button>`;
   if (accScherm === 'anders') return `${kop('Let op', 'Ander account')}<div class="pad"><p>Op dit apparaat staan nog trainingen van <span class="mail">${esc(A.email)}</span>. Ga je verder, dan verdwijnen die hier. Wat al online stond, blijft in dat account.</p>
     <button class="alt" data-doe="aLeeg">${zekerLeeg ? 'Zeker weten? Tik nog een keer' : 'Verder met het andere account'}</button></div>`;
+  if (accScherm === 'leeg') {
+    if (G.bezig) return `${kop('Opnieuw beginnen', 'Alles leeghalen')}<div class="pad"><p>Je bent nog aan het trainen. Rond je training eerst af of gooi hem weg. Daarna kun je alles leeghalen.</p></div>`;
+    return `${kop('Opnieuw beginnen', 'Alles leeghalen')}<form class="pad" id="leegform" novalidate>
+      <p>Je wist al je trainingen (${G.trainingen.length}) en al je schema's (${G.schemas.length})${A.uid ? ', op dit apparaat en in je account' : ''}. Dit kun je niet terugdraaien.</p>
+      <p class="mut">${A.uid ? 'Je account, je naam en je groepen blijven.' : 'Je naam blijft.'} De oefeningen die je zelf hebt toegevoegd blijven ook in de lijst staan.${A.uid && mijnGroepen().length ? ' In je groepen begin je weer op nul.' : ''}</p>
+      <p class="mut">Wil je je trainingen later nog kunnen terugzien? Bewaar dan eerst een kopie.</p>
+      <button class="alt" type="button" data-doe="kBewaar">Kopie bewaren</button>
+      <label class="mut">Typ WIS om te bevestigen<input class="veld" id="wistekst" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done" value="${esc(wisTekst)}"></label>
+      ${fout}<button class="go" type="submit">Alles wissen</button></form>`;
+  }
   if (accScherm === 'vergeten') return `${kop('Account', 'Wachtwoord vergeten')}<form class="pad" id="accform" novalidate><p class="mut">Je krijgt een mail met een link om een nieuw wachtwoord te kiezen.</p>${email}${fout}${knop('Stuur de mail')}</form>`;
   if (accScherm === 'weg') return `${kop('Account', 'Account verwijderen')}<form class="pad" id="accform" novalidate><p>Je account en alles wat online staat, worden gewist. Ook je trainingen op dit apparaat verdwijnen, en je gaat uit je groep. Dit kun je niet terugdraaien.</p><p class="mut">Wil je je trainingen houden? Tik dan eerst bij Account op Kopie bewaren.</p>
     ${A.google ? `${fout}<p class="mut">Google vraagt je eerst om te bevestigen dat jij het bent. Daarna wordt je account meteen verwijderd.</p>${googleKnop('aGoogleWeg', zekerWegG ? 'Zeker weten? Tik nog een keer' : 'Bevestigen en verwijderen')}` : `${ww()}${fout}${knop('Definitief verwijderen')}`}</form>`;
@@ -473,6 +483,21 @@ async function accountVerstuur() {
   teken();
 }
 
+// Opnieuw beginnen: wist alle trainingen en alle schema's, ook in je account. Je account, je naam, je groepen en je oefeningen blijven.
+// Elke training gaat via verwijderTrainingen. Zo geldt hij ook online als gewist en komt hij niet terug.
+function leegAlles() {
+  if (G.bezig) return;
+  if (wisTekst.trim().toUpperCase() !== 'WIS') { accMelding = 'Typ het woord WIS in het vak.'; return teken(); }
+  verwijderTrainingen(G.trainingen.map(t => t.id));
+  G.schemas = []; G.gewicht = [];
+  DOE.terug(); scherm.kiezen = false;
+  wisTekst = ''; accScherm = null; accMelding = ''; klaar = null; tab = 'trainen';
+  document.activeElement?.blur();
+  bewaarGegevens();
+  teken();
+  toast('Alles is leeggehaald');
+}
+
 async function verwijderAccount(nieuw) {
   if (nieuw.uid !== A.uid) throw new AccountFout('Dit is een ander account.');
   accDicht = true;
@@ -505,9 +530,11 @@ Object.assign(DOE, {
   aGoogle() { naarGoogle(accScherm === 'maak' ? 'maak' : 'inlog'); return false; },
   aGoogleWeg() { if (!zekerWegG) { zekerWegG = true; return; } naarGoogle('weg'); return false; },
   aPrivacy() { privacyOpen = !privacyOpen; },
-  aSluit() { accScherm = accScherm === 'vergeten' ? 'inlog' : null; accNieuw = null; accMelding = ''; accVeld.ww = ''; zekerLeeg = false; },
+  aSluit() { accScherm = accScherm === 'vergeten' ? 'inlog' : null; accNieuw = null; accMelding = ''; accVeld.ww = ''; zekerLeeg = false; wisTekst = ''; },
   aLeeg() { if (!zekerLeeg) { zekerLeeg = true; return; } koppel(accNieuw); return false; },
   aWeg() { accVeld.ww = ''; naarAccount('weg'); },
+  // Kijkt eerst of er nog iets nieuws in je account staat, zodat de aantallen kloppen.
+  leegOpen() { wisTekst = ''; naarAccount('leeg'); accountNu(); },
   aUit() {
     const vuil = G.bezig || verschil().length ? 'vuil' : 'schoon';
     if (zekerUit !== vuil) { zekerUit = vuil; if (vuil === 'vuil') accountNu(); return; }
@@ -526,12 +553,11 @@ Object.assign(DOE, {
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     }
     return false;
-  },
-  oWis() { if (!zekerWis) { zekerWis = true; return; } verwijderTrainingen(G.trainingen.map(t => t.id)); zekerWis = false; toast('Je trainingen zijn gewist'); }
+  }
 });
 
-document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'accform') accountVerstuur(); if (e.target.id === 'naamform') bewaarNaam(); });
-document.addEventListener('input', e => { if (e.target.id === 'aemail') accVeld.email = e.target.value; if (e.target.id === 'aww') accVeld.ww = e.target.value; if (e.target.id === 'mijnnaam') naamVeld = e.target.value; });
+document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'accform') accountVerstuur(); if (e.target.id === 'naamform') bewaarNaam(); if (e.target.id === 'leegform') leegAlles(); });
+document.addEventListener('input', e => { if (e.target.id === 'aemail') accVeld.email = e.target.value; if (e.target.id === 'aww') accVeld.ww = e.target.value; if (e.target.id === 'mijnnaam') naamVeld = e.target.value; if (e.target.id === 'wistekst') wisTekst = e.target.value; });
 addEventListener('online', accountKijk);
 // Terug met de terugknop vanaf Google: maak de knoppen weer bruikbaar.
 addEventListener('pageshow', e => { if (e.persisted && accScherm) { accBezig = false; teken(); } });

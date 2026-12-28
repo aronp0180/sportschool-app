@@ -107,7 +107,6 @@ document.addEventListener('click', e => {
   if (b.dataset.doe !== 'tOver') zekerOver = false;
   if (b.dataset.doe !== 'tMin') zekerSet = null;
   if (b.dataset.doe !== 'dVerwijder') zekerVerwijder = null;
-  if (b.dataset.doe !== 'oWis') zekerWis = false;
   if (b.dataset.doe !== 'aUit') zekerUit = false;
   if (b.dataset.doe !== 'aLeeg') zekerLeeg = false;
   if (b.dataset.doe !== 'gVerlaat') zekerVerlaat = false;

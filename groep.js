@@ -85,7 +85,7 @@ function leesLid(d) {
       && s.items.every(i => i && goedId(i.id) && typeof i.naam === 'string' && i.naam.trim() && heel(i.sets) && i.sets > 0 && i.sets <= 10 && heel(i.reps) && i.reps <= 50)).slice(0, 30)
   };
 }
-// De algemene groep kan groot worden. Die haalt de app hooguit elke vijf minuten op, met een grens aan het aantal leden.
+// De algemene groep kan groot worden. Die haalt de app hooguit één keer per uur op, met een grens aan het aantal leden.
 // Op het scherm Schema's gaat het om al je groepen, anders om de groep die je bekijkt.
 const groepDoelen = () => tab === 'schemas' ? mijnGroepen() : [groepNu()].filter(Boolean);
 async function haalLeden(id) {
@@ -99,7 +99,7 @@ async function haalLeden(id) {
   return leden;
 }
 async function haalGroep() {
-  const doel = groepDoelen().map(g => g.id), ids = doel.filter(id => id !== ALGEMEEN.id || !(Date.now() - groepStanden[id]?.tijd < 3e5));
+  const doel = groepDoelen().map(g => g.id), ids = doel.filter(id => id !== ALGEMEEN.id || !(Date.now() - groepStanden[id]?.tijd < 36e5));
   if (!ids.length || !A.uid || groepHaalt) return;
   groepHaalt = true;
   const s = sessie;
@@ -227,6 +227,7 @@ function groepScherm() {
     <button class="alt" data-doe="gMaak" ${groepBezig ? 'disabled' : ''}>Groep maken</button>${ziet}</div>`;
   return `${boven}${vergelijkBlok()}${oefeningBlok()}<div class="pad">
     ${groepFout ? '<p class="mut">Ophalen lukt nu niet. Je ziet de laatst bekende stand.</p>' : ''}
+    ${algemeen && standNu() && !groepFout ? `<p class="mut klein13">De anderen worden hier één keer per uur bijgewerkt, voor het laatst op ${new Date(standNu().tijd).toLocaleString('nl-NL', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}. Je eigen stand klopt altijd.</p>` : ''}
     ${algemeen ? '' : `<h2 class="ruim">Uitnodigen</h2><p class="groepcode" aria-label="Code van de groep">${toonCode(uit.id)}</p>
     <button class="go" data-doe="gDeel">Uitnodiging delen</button>`}
     <button class="alt" data-doe="gVerlaat" ${groepBezig ? 'disabled' : ''}>${zekerVerlaat ? 'Zeker weten? Tik nog een keer' : 'Groep verlaten'}</button></div>`;
