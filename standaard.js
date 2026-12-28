@@ -116,21 +116,50 @@ const STANDAARD = [
     ['Armendag', 'b197 3 15, b176 3 15, b169 3 15, b6 3 15'],
     ['Schouders en buik', 'b136 3 10, b17 3 20, b154 3 20, b130 3 25, b310 3 15, b313 3 20']] }
 ];
-const STSOORTEN = [['full', 'Full body'], ['push', 'Push/pull'], ['split', 'Split']];
+const STSOORTEN = [['full', 'Full body'], ['push', 'Push/pull'], ['split', 'Split'], ['los', 'Los']];
+// Losse trainingen per spiergroep, om zelf een split samen te stellen. Ze verwijzen naar een schema hierboven en de hoeveelste training, vanaf 0.
+const STLOS = {
+  Borst: 'split-5/0 split-3/0 split-4/0',
+  Rug: 'split-5/2 split-3/1 split-4/1',
+  Benen: 'split-5/1 split-4/2 split-3/2 ppl-3/2 ppl-zwaar/2 ppl-db/2 ppl-machine/0 ppl-machine/3 ppl-lichaam/2 billen-4/0 billen-4/2 ul-4/1 phul/1 phul/3',
+  Schouders: 'split-5/4 split-4/0 split-3/2',
+  Armen: 'split-5/3 split-4/3 split-3/0 split-3/1 ulu-3/2',
+  Push: 'ppl-3/0 ppl-6/0 ppl-6/3 ppl-zwaar/0 ppl-db/0 ppl-machine/1 ppl-lichaam/0',
+  Pull: 'ppl-3/1 ppl-6/1 ppl-6/4 ppl-zwaar/1 ppl-db/1 ppl-machine/2 ppl-lichaam/1',
+  Boven: 'ul-2/0 ulu-3/0 ulu-3/2 ul-4/0 ul-4/2 phul/0 phul/2 ul-breed/0 ul-breed/2'
+};
 const stItems = tekst => tekst.split(', ').map(x => { const [id, sets, reps] = x.split(' '); return { id, sets: +sets, reps: +reps }; });
 const stVan = (s, i) => `standaard/${s.id}/${i}`;
-const stMist = s => s.trainingen.filter((_, i) => !G.schemas.some(x => x.van === stVan(s, i))).length;
+const stHeb = (s, i) => G.schemas.some(x => x.van === stVan(s, i));
+const stMist = s => s.trainingen.filter((_, i) => !stHeb(s, i)).length;
+const stZoek = w => { const [id, i] = w.split('/'); return [STANDAARD.find(s => s.id === id), +i]; };
+
+const stLijst = tekst => `<ul>${stItems(tekst).map(i => `<li><span>${esc((G.oefeningen[i.id] || VAST.get(i.id)).naam)}</span> <b>${i.sets} × ${reps(i.reps)}</b></li>`).join('')}</ul>`;
+// Eén regel in de lijst: links een getal in oranje, daarnaast de naam. Een tik klapt hem open.
+function stRij(w, getal, eenheid, naam, onder, inhoud) {
+  const open = scherm.stToon === w;
+  return `<div class="st${open ? ' open' : ''}"><button class="stkop" data-doe="stToon" data-w="${w}" aria-expanded="${open}"><span class="stdag"><b>${getal}</b> ${eenheid}</span><span class="stnaam"><b>${naam}</b><small>${onder}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>${open ? inhoud() : ''}</div>`;
+}
+const stBron = s => `<p class="mut bron">Naar een schema van ${s.bron}</p>`;
+function stSchemaRij(s) {
+  return stRij(s.id, s.dagen, 'dagen', s.naam, hoofdletter(s.voor), () => {
+    const mist = stMist(s);
+    return `<p class="mut">${s.uitleg}</p>${s.trainingen.map(([naam, tekst], i) => `<div class="rij stdeel"><h2>${naam}</h2><button class="link" data-doe="stNeemLos" data-w="${s.id}/${i}" aria-label="${naam} ${stHeb(s, i) ? 'is toegevoegd' : 'los toevoegen'}" ${stHeb(s, i) ? 'disabled' : ''}>${stHeb(s, i) ? 'Toegevoegd' : '+ Voeg toe'}</button></div>${stLijst(tekst)}`).join('')}
+      <button class="go" data-doe="stNeem" data-w="${s.id}" ${mist ? '' : 'disabled'}>${!mist ? 'Toegevoegd' : mist < s.trainingen.length ? 'Zet de rest erbij' : `Zet alle ${mist} bij mijn schema's`}</button>${stBron(s)}`;
+  });
+}
+function stLosRij(w) {
+  const [s, i] = stZoek(w), [naam, tekst] = s.trainingen[i], heb = stHeb(s, i);
+  return stRij(w, stItems(tekst).length, 'oef.', naam, heb ? '<span class="stheb">Staat bij je schema\'s</span>' : `Uit ${s.naam}`,
+    () => `${stLijst(tekst)}<button class="go" data-doe="stNeemLos" data-w="${w}" ${heb ? 'disabled' : ''}>${heb ? 'Toegevoegd' : "Zet bij mijn schema's"}</button>${stBron(s)}`);
+}
 
 function standaardScherm() {
-  const soort = scherm.stSoort || 'full';
+  const soort = scherm.stSoort || 'full', los = soort === 'los', groep = scherm.stGroep || 'Borst';
   return `<div class="top"><div class="rij"><span class="mut">Schema's</span><button class="link" data-doe="terug">Terug</button></div><h1>Standaard schema's</h1></div><div class="pad">
-    <div class="keus trio" role="group" aria-label="Soort schema">${STSOORTEN.map(([w, t]) => `<button data-doe="stSoort" data-w="${w}" aria-pressed="${w === soort}">${t}</button>`).join('')}</div>
-    <div class="stlijst">${STANDAARD.filter(s => s.soort === soort).map(s => {
-      const open = scherm.stToon === s.id, mist = stMist(s);
-      return `<div class="st${open ? ' open' : ''}"><button class="stkop" data-doe="stToon" data-w="${s.id}" aria-expanded="${open}"><span class="stdag"><b>${s.dagen}</b> dagen</span><span class="stnaam"><b>${s.naam}</b><small>${hoofdletter(s.voor)}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-        ${open ? `<p class="mut">${s.uitleg}</p>${s.trainingen.map(([naam, tekst]) => `<h2>${naam}</h2><ul>${stItems(tekst).map(i => `<li><span>${esc((G.oefeningen[i.id] || VAST.get(i.id)).naam)}</span> <b>${i.sets} × ${reps(i.reps)}</b></li>`).join('')}</ul>`).join('')}
-          <button class="go" data-doe="stNeem" data-w="${s.id}" ${mist ? '' : 'disabled'}>${mist ? "Zet bij mijn schema's" : 'Toegevoegd'}</button><p class="mut bron">Naar een schema van ${s.bron}</p>` : ''}</div>`;
-    }).join('')}</div>
+    <div class="keus vier stsoort" role="group" aria-label="Soort schema">${STSOORTEN.map(([w, t]) => `<button data-doe="stSoort" data-w="${w}" aria-pressed="${w === soort}">${t}</button>`).join('')}</div>
+    ${los ? `<p class="mut">Stel zelf je split samen. Kies per dag een losse training.</p><div class="stgroep" role="group" aria-label="Spiergroep">${Object.keys(STLOS).map(g => `<button data-doe="stGroep" data-w="${g}" aria-pressed="${g === groep}">${g}</button>`).join('')}</div>` : ''}
+    <div class="stlijst">${los ? STLOS[groep].split(' ').map(stLosRij).join('') : STANDAARD.filter(s => s.soort === soort).map(stSchemaRij).join('')}</div>
     <p class="mut klein13">Je kunt alles daarna zelf aanpassen. Begin met een gewicht waarmee je alle herhalingen netjes haalt.</p></div>`;
 }
 
@@ -139,18 +168,17 @@ function stSchema(id, naam, tekst, van) {
   const items = stItems(tekst).map(i => ({ oefening: G.oefeningen[i.id] ? i.id : pakOefening(VAST.get(i.id).naam), sets: i.sets, reps: i.reps }));
   return { id, naam, items, prive: true, van };
 }
-// Zet alle trainingen van een schema erbij. Wat je al hebt, slaat hij over. Is een naam al bezet, dan komt er een nummer achter.
-function neemStandaard(s) {
-  let n = 0;
-  s.trainingen.forEach(([basis, tekst], i) => {
-    if (G.schemas.some(x => x.van === stVan(s, i))) return;
-    let naam = basis;
-    for (let k = 2; G.schemas.some(x => zelfdeNaam(x.naam, naam)); k++) naam = `${basis} (${k})`;
-    G.schemas.push(stSchema(nieuwId(), naam, tekst, stVan(s, i)));
-    n++;
-  });
-  return n;
+// Zet één training erbij. Is de naam al bezet, dan komt er een nummer achter.
+function neemLos(s, i) {
+  if (stHeb(s, i)) return;
+  const [basis, tekst] = s.trainingen[i];
+  let naam = basis;
+  for (let k = 2; G.schemas.some(x => zelfdeNaam(x.naam, naam)); k++) naam = `${basis} (${k})`;
+  G.schemas.push(stSchema(nieuwId(), naam, tekst, stVan(s, i)));
+  return naam;
 }
+// Zet alle trainingen van een schema erbij. Wat je al hebt, slaat hij over.
+const neemStandaard = s => s.trainingen.filter((_, i) => neemLos(s, i)).length;
 
 // Een nieuw account begint met één voorbeeld. Het vaste id zorgt dat twee toestellen die tegelijk beginnen er samen maar één krijgen.
 const zetVoorbeeld = () => { G.schemas.push(stSchema('voorbeeld-pull', 'Voorbeeld Pull dag', STANDAARD.find(s => s.id === 'ppl-3').trainingen[1][1], 'standaard/voorbeeld')); };
@@ -158,6 +186,8 @@ const zetVoorbeeld = () => { G.schemas.push(stSchema('voorbeeld-pull', 'Voorbeel
 Object.assign(DOE, {
   stOpen() { scherm.standaard = true; scherm.stToon = null; },
   stSoort(b) { scherm.stSoort = b.dataset.w; scherm.stToon = null; },
+  stGroep(b) { scherm.stGroep = b.dataset.w; scherm.stToon = null; },
+  stNeemLos(b) { const naam = neemLos(...stZoek(b.dataset.w)); if (naam) toast(`${naam} staat bij je schema's`); },
   stToon(b) { scherm.stToon = scherm.stToon === b.dataset.w ? null : b.dataset.w; },
   stNeem(b) { const n = neemStandaard(STANDAARD.find(s => s.id === b.dataset.w)); toast(n === 1 ? "1 training staat bij je schema's" : `${n} trainingen staan bij je schema's`); }
 });
