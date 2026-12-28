@@ -12,10 +12,11 @@ let accStand = 'bezig', accFout = '', accLoopt = false, accNogEens = false, accT
 let accScherm = null;            // null, 'inlog', 'maak', 'vergeten', 'anders', 'weg' of 'leeg'
 let accVeld = { email: '', ww: '' }, accMelding = '', accBezig = false, accNieuw = null, privacyOpen = false;
 let zekerUit = false, zekerLeeg = false, zekerWegG = false, wisTekst = '';
+let accInfo = '', wwZien = false, netGemaakt = false, mailMislukt = false;   // Net gemaakt: het scherm met je naam legt dan uit wat er is gebeurd.
 
 class AccountFout extends Error {}
 const FOUTEN = {
-  EMAIL_EXISTS: 'Er is al een account met dit e-mailadres. Log in.', INVALID_IDP_RESPONSE: 'Inloggen met Google is niet gelukt. Probeer het nog eens.', MISSING_OR_INVALID_NONCE: 'Inloggen met Google is niet gelukt. Probeer het nog eens.',
+  EMAIL_EXISTS: 'Er is al een account met dit e-mailadres. Log hieronder in.', INVALID_IDP_RESPONSE: 'Inloggen met Google is niet gelukt. Probeer het nog eens.', MISSING_OR_INVALID_NONCE: 'Inloggen met Google is niet gelukt. Probeer het nog eens.',
   INVALID_LOGIN_CREDENTIALS: 'E-mailadres of wachtwoord klopt niet.', EMAIL_NOT_FOUND: 'E-mailadres of wachtwoord klopt niet.', INVALID_PASSWORD: 'E-mailadres of wachtwoord klopt niet.',
   INVALID_EMAIL: 'Dit is geen geldig e-mailadres.', MISSING_EMAIL: 'Vul je e-mailadres in.',
   WEAK_PASSWORD: 'Kies een langer wachtwoord.', PASSWORD_DOES_NOT_MEET_REQUIREMENTS: 'Kies een sterker wachtwoord.',
@@ -276,7 +277,7 @@ async function accountNu() {
       if (kwijt || A.vanaf !== vanaf) await bewaarOfDoor();
       zetAccStand('goed');
       if (A.naam && !G.naam) { G.naam = A.naam; delete A.naam; await bewaarAccount(); bewaarGegevens(); if (!isDruk()) teken(); }   // Google weet je naam al.
-      if (moetNaam() && !$('#mijnnaam')) teken();
+      if (moetNaam() && !$('#mijnnaam')) { teken(); if (netGemaakt) toast(''); }   // De melding hing anders voor de titel.
       await deelMetGroep();
       break;
     }
@@ -286,7 +287,21 @@ async function accountNu() {
   accLoopt = false;
   if (accNogEens) { accNogEens = false; accountStraks(); }
 }
-const accountKijk = () => { if (!document.hidden) accountNu(); };
+const accountKijk = () => { if (!document.hidden) { accountNu(); kijkBevestigd(); } };
+
+// Een nieuw account met e-mail krijgt een mail om het adres te bevestigen. Zonder bevestiging werkt alles gewoon.
+const stuurBevestiging = token => inlogVraag('sendOobCode', { requestType: 'VERIFY_EMAIL', idToken: token });
+async function kijkBevestigd() {
+  if (!A.uid || !A.onbevestigd || A.verlopen) return;
+  const s = sessie;
+  try {
+    const d = await inlogVraag('lookup', { idToken: await geldigToken() });
+    if (s !== sessie || !d.users?.[0]?.emailVerified) return;
+    A.onbevestigd = false;
+    await bewaarOfDoor();
+    if (tab === 'account' && !isDruk()) teken();
+  } catch {}
+}
 
 function zetAccStand(stand, fout = '') {
   const anders = stand !== accStand || fout !== accFout;
@@ -313,6 +328,7 @@ function accountBlok() {
   if (!A.uid) return `<p class="mut">Met een account staan je trainingen ook online. Je kunt ze dan terughalen op een andere telefoon.</p>
     <button class="go" data-doe="aMaak">Account maken</button><button class="alt" data-doe="aInlog">Inloggen</button>`;
   return `<p class="mail">${esc(A.email)}</p><p class="mut" id="accstand">${esc(accTekst())}</p>
+    ${A.onbevestigd && !A.verlopen ? '<p class="mut">Je e-mailadres is nog niet bevestigd. Tik op de link in de mail. Kijk ook bij ongewenste mail.</p><button class="alt" data-doe="aBevestig">Stuur de mail opnieuw</button>' : ''}
     ${A.verlopen ? '<button class="go" data-doe="aInlog">Opnieuw inloggen</button>' : ''}
     <button class="alt" data-doe="aUit">${zekerUit ? (zekerUit === 'vuil' ? 'Nog niet alles staat online. Toch uitloggen?' : 'Zeker weten? Tik nog een keer') : 'Uitloggen'}</button>
     ${zekerUit ? '<p class="mut">Je trainingen gaan van dit apparaat af. Wat online staat, blijft in je account.</p>' : ''}`;
@@ -354,9 +370,9 @@ const googleKnop = (doe, t) => `<button class="google" type="button" data-doe="$
 
 function accountScherm() {
   const kop = (klein, groot) => `<div class="top"><div class="rij"><span class="mut">${klein}</span><button class="link" data-doe="aSluit">Terug</button></div><h1>${groot}</h1></div>`;
-  const fout = accMelding ? `<p role="alert">${esc(accMelding)}</p>` : '';
+  const fout = accMelding ? `<p role="alert">${esc(accMelding)}</p>` : accInfo ? `<p role="status">${esc(accInfo)}</p>` : '';
   const email = `<label class="mut">E-mailadres<input class="veld" id="aemail" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(accVeld.email)}"></label>`;
-  const ww = nieuw => `<label class="mut">Wachtwoord${nieuw ? ', minstens 8 tekens' : ''}<input class="veld" id="aww" type="password" autocomplete="${nieuw ? 'new' : 'current'}-password" value="${esc(accVeld.ww)}"></label>`;
+  const ww = nieuw => `<div class="wwveld"><label class="mut">Wachtwoord${nieuw ? ', minstens 8 tekens' : ''}<input class="veld" id="aww" type="${wwZien ? 'text' : 'password'}" autocomplete="${nieuw ? 'new' : 'current'}-password" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(accVeld.ww)}"></label><button class="link" type="button" data-doe="aToon" aria-label="${wwZien ? 'Verberg' : 'Toon'} wachtwoord">${wwZien ? 'Verberg' : 'Toon'}</button></div>`;
   const knop = t => `<button class="go" type="submit" data-tekst="${t}" ${accBezig ? 'disabled' : ''}>${accBezig ? 'Even geduld...' : t}</button>`;
   if (accScherm === 'anders') return `${kop('Let op', 'Ander account')}<div class="pad"><p>Op dit apparaat staan nog trainingen van <span class="mail">${esc(A.email)}</span>. Ga je verder, dan verdwijnen die hier. Wat al online stond, blijft in dat account.</p>
     <button class="alt" data-doe="aLeeg">${zekerLeeg ? 'Zeker weten? Tik nog een keer' : 'Verder met het andere account'}</button></div>`;
@@ -385,12 +401,13 @@ const moetInloggen = () => accountsAan && !A.uid && !opslagFout && !G.bezig && !
 let naamVeld = null;
 const moetNaam = () => !!A.uid && !!A.basis && !G.naam && !A.naam && !G.bezig && !klaar;
 const naamScherm = () => `<div class="top"><p class="mut">Welkom bij TrainClub</p><h1>Hoe heet je?</h1></div><form class="pad" id="naamform" novalidate>
+  ${netGemaakt ? `<p>Je account is gemaakt. Je bent meteen ingelogd.</p>${mailMislukt ? '' : `<p class="mut" id="mailzin">Je krijgt een mail op <span class="mail">${esc(A.email)}</span>. Tik daarin op de link om je adres te bevestigen. Dat mag ook later. Kijk ook bij ongewenste mail.</p>`}` : ''}
   <label class="mut">Je naam<input class="veld" id="mijnnaam" maxlength="30" autocomplete="name" enterkeyhint="done" value="${esc(naamVeld ?? '')}"></label>
   <button class="go" type="submit">Verder</button><p class="mut">Je ziet je naam op het startscherm. Word je lid van een groep, dan ziet die groep hem ook.</p></form>`;
 function bewaarNaam() {
   const naam = (naamVeld ?? '').trim().slice(0, 30);
   if (!naam) return toast('Vul je naam in');
-  G.naam = naam; naamVeld = null; tab = 'trainen';
+  G.naam = naam; naamVeld = null; netGemaakt = false; tab = 'trainen';
   document.activeElement?.blur();
   bewaarGegevens();
   teken();
@@ -415,7 +432,7 @@ async function koppel(nieuw) {
   A = { ...nieuw, bekend: {} };
   accNieuw = null; accScherm = null; accVeld = { email: '', ww: '' }; accMelding = ''; accStand = 'bezig'; accFout = ''; zekerLeeg = false; klaar = null;
   await bewaarAccount();
-  toast('Je bent ingelogd');
+  toast(netGemaakt ? 'Je account is gemaakt' : 'Je bent ingelogd');
   teken();
   accountNu();
 }
@@ -489,7 +506,8 @@ async function terugVanGoogle() {
     if (inhoud?.nonce !== await sha256(poging.nonce)) throw new AccountFout(FOUTEN.MISSING_OR_INVALID_NONCE);
     const d = await inlogVraag('signInWithIdp', { postBody: new URLSearchParams({ id_token: bewijs, providerId: 'google.com', nonce: poging.nonce }).toString(), requestUri: terugAdres(), returnSecureToken: true, returnIdpCredential: true });
     if (!d.idToken) throw new AccountFout('Er is al een account met dit e-mailadres. Log in met je wachtwoord.');
-    await verwerkInlog({ uid: d.localId, email: d.email, google: true, naam: (d.displayName || '').slice(0, 30), ...tokens(d) }, poging.wat === 'maak' && !d.isNewUser ? 'inlog' : poging.wat);
+    netGemaakt = !!d.isNewUser; mailMislukt = true;   // Google heeft het adres al bevestigd, dus er komt geen mail.
+    await verwerkInlog({ uid: d.localId, email: d.email, google: true, onbevestigd: false, naam: (d.displayName || '').slice(0, 30), ...tokens(d) }, poging.wat === 'maak' && !d.isNewUser ? 'inlog' : poging.wat);
   } catch (e) { accMelding = e instanceof AccountFout ? e.message : 'Dat lukt nu niet. Controleer je internet en probeer het nog eens.'; }
   accBezig = false;
   teken();
@@ -500,19 +518,26 @@ async function accountVerstuur() {
   const wat = accScherm, email = (wat === 'weg' ? A.email : accVeld.email).trim(), ww = accVeld.ww;
   accMelding = !/^\S+@\S+\.\S+$/.test(email) ? 'Vul je e-mailadres in.' : wat !== 'vergeten' && !ww ? 'Vul je wachtwoord in.' : wat === 'maak' && ww.length < 8 ? 'Kies een wachtwoord van minstens 8 tekens.' : opslagFout ? 'Opslaan lukt niet op dit apparaat.' : '';
   if (accMelding) return teken();
-  accBezig = true;
+  accBezig = true; accInfo = '';
   teken();
   try {
     if (wat === 'vergeten') {
       try { await inlogVraag('sendOobCode', { requestType: 'PASSWORD_RESET', email }); }
       catch (e) { if (e.message !== FOUTEN.EMAIL_NOT_FOUND) throw e; }
       accScherm = 'inlog';
-      toast('Bestaat het account, dan krijg je nu een mail');
+      accInfo = 'Bestaat er een account met dit e-mailadres, dan krijg je nu een mail. Kijk ook bij ongewenste mail.';
     } else {
       const d = await inlogVraag(wat === 'maak' ? 'signUp' : 'signInWithPassword', { email, password: ww, returnSecureToken: true });
-      await verwerkInlog({ uid: d.localId, email: d.email, google: false, ...tokens(d) }, wat);
+      netGemaakt = wat === 'maak'; mailMislukt = false;
+      if (netGemaakt) stuurBevestiging(d.idToken).catch(() => { mailMislukt = true; $('#mailzin')?.remove(); });
+      const bevestigd = lees(atob((d.idToken.split('.')[1] || '').replace(/-/g, '+').replace(/_/g, '/')))?.email_verified;
+      await verwerkInlog({ uid: d.localId, email: d.email, google: false, onbevestigd: !bevestigd, ...tokens(d) }, wat);
     }
-  } catch (e) { accMelding = e instanceof AccountFout ? e.message : 'Dat lukt nu niet. Controleer je internet en probeer het nog eens.'; }
+  } catch (e) {
+    accMelding = e instanceof AccountFout ? e.message : 'Dat lukt nu niet. Controleer je internet en probeer het nog eens.';
+    if (wat === 'maak' && accMelding === FOUTEN.EMAIL_EXISTS) accScherm = 'inlog';   // Je gegevens blijven ingevuld.
+    if (wat === 'inlog' && accMelding === FOUTEN.INVALID_LOGIN_CREDENTIALS && FIREBASE.googleId) accMelding += ' Heb je je account met Google gemaakt? Gebruik dan de knop van Google.';
+  }
   accBezig = false;
   teken();
 }
@@ -556,7 +581,7 @@ async function verwijderAccount(nieuw) {
   } finally { accDicht = false; }
 }
 
-const naarAccount = welk => { accScherm = welk; accMelding = ''; privacyOpen = false; tab = 'account'; };
+const naarAccount = welk => { accScherm = welk; accMelding = accInfo = ''; wwZien = false; privacyOpen = false; tab = 'account'; };
 Object.assign(DOE, {
   aMaak() { naarAccount('maak'); },
   aInlog() { if (A.uid) accVeld.email = A.email; naarAccount('inlog'); },
@@ -564,7 +589,20 @@ Object.assign(DOE, {
   aGoogle() { naarGoogle(accScherm === 'maak' ? 'maak' : 'inlog'); return false; },
   aGoogleWeg() { if (!zekerWegG) { zekerWegG = true; return; } naarGoogle('weg'); return false; },
   aPrivacy() { privacyOpen = !privacyOpen; },
-  aSluit() { accScherm = accScherm === 'vergeten' ? 'inlog' : null; accNieuw = null; accMelding = ''; accVeld.ww = ''; zekerLeeg = false; wisTekst = ''; },
+  // Verandert alleen het veld, zodat het toetsenbord open blijft.
+  aToon(b) {
+    wwZien = !wwZien;
+    $('#aww').type = wwZien ? 'text' : 'password';
+    b.textContent = wwZien ? 'Verberg' : 'Toon';
+    b.setAttribute('aria-label', b.textContent + ' wachtwoord');
+    return false;
+  },
+  aBevestig(b) {
+    b.disabled = true;
+    geldigToken().then(stuurBevestiging).then(() => toast('De mail is verstuurd'), e => toast(e instanceof AccountFout ? e.message : 'Dat lukt nu niet. Controleer je internet')).finally(() => b.disabled = false);
+    return false;
+  },
+  aSluit() { accScherm = accScherm === 'vergeten' ? 'inlog' : null; accNieuw = null; accMelding = accInfo = ''; accVeld.ww = ''; wwZien = false; zekerLeeg = false; wisTekst = ''; },
   aLeeg() { if (!zekerLeeg) { zekerLeeg = true; return; } koppel(accNieuw); return false; },
   aWeg() { accVeld.ww = ''; naarAccount('weg'); },
   // Kijkt eerst of er nog iets nieuws in je account staat, zodat de aantallen kloppen.
