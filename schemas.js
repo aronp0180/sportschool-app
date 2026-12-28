@@ -63,6 +63,17 @@ const pakOefening = naam => { const id = zoekOefening(naam); return id ? neemOef
 // Herhalingen 0 betekent: zoveel als je kunt.
 const reps = n => n || 'max';
 
+// De manieren om aan een schema te komen: [actie, titel, uitleg]. Ze staan in het blad onder "Nieuw schema", en los op het scherm zolang je nog geen schema hebt.
+const nieuwOpties = () => [
+  ...(chatAan ? [['cOpen', 'Maak met AI', 'Vertel wat je wilt trainen']] : []),
+  ['stOpen', "Standaard schema's", 'Full body, push/pull of split'],
+  ...(accountsAan && A.uid ? [['vOpen', 'Uit je groep', 'Neem een schema van een ander']] : []),
+  ['nieuw', 'Zelf maken', 'Begin leeg en kies je oefeningen']
+];
+const nieuwKeuzes = () => `<div class="opties">${nieuwOpties().map(([doe, titel, uitleg]) => `<button class="optie" data-doe="${doe}"><span><b>${titel}</b><small>${uitleg}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`).join('')}</div>`;
+const nieuwBlad = () => `<button class="naast donker" data-doe="sNieuwDicht" aria-label="Sluiten"></button><section class="blad" role="dialog" aria-modal="true" aria-labelledby="nieuwkop">
+  <div class="rij"><h2 id="nieuwkop">Nieuw schema</h2><button class="link" data-doe="sNieuwDicht">Sluiten</button></div>${nieuwKeuzes()}</section>`;
+
 function schemaScherm() {
   if (scherm.chat) return chatScherm();
   const s = G.schemas.find(x => x.id === scherm.open);
@@ -70,15 +81,12 @@ function schemaScherm() {
   if (scherm.standaard) return standaardScherm();
   if (scherm.groep) return vriendenSchemas();
   return `<div class="top"><h1>Schema's</h1></div><div class="pad">
-    ${chatAan ? '<button class="go" data-doe="cOpen">Maak met AI</button>' : ''}
-    <button class="${chatAan ? 'alt' : 'go'}" data-doe="nieuw">Zelf een schema maken</button>
-    <button class="alt" data-doe="stOpen">Standaard schema's</button>
-    ${accountsAan && A.uid ? '<button class="alt" data-doe="vOpen">Uit je groep</button>' : ''}
-    <div class="rij kop"><h2>Mijn schema's</h2>${G.schemas.length ? `<button class="link" data-doe="sOpruimen">${opruimen ? 'Klaar' : 'Weghalen'}</button>` : ''}</div>
+    ${G.schemas.length ? '<button class="go" id="nieuwknop" data-doe="sNieuw" aria-haspopup="dialog">Nieuw schema</button>' : `<p class="mut">Je hebt nog geen schema. Hoe wil je beginnen?</p>${nieuwKeuzes()}`}
+    ${G.schemas.length ? `<div class="rij kop"><h2>Mijn schema's</h2><button class="link" data-doe="sOpruimen">${opruimen ? 'Klaar' : 'Weghalen'}</button></div>` : ''}
     ${G.schemas.map(x => { const open = veegOpen === x.id; return `<div class="veeg${open ? ' open' : ''}" data-veeg="${esc(x.id)}"><button class="veegweg" data-doe="sVeegWeg" data-w="${esc(x.id)}" ${open ? '' : 'tabindex="-1" aria-hidden="true"'}>Verwijder</button>
       <div class="item rij"><div><b class="lid">${esc(x.naam)}</b><p class="mut">${x.items.map(i => esc(G.oefeningen[i.oefening].naam)).join(', ') || 'Nog geen oefeningen'}</p></div>
-      ${opruimen ? `<button class="alt klein rood" data-doe="sWeg" data-w="${esc(x.id)}" aria-label="${esc(x.naam)} verwijderen">${zekerSchema === x.id ? 'Zeker?' : 'Verwijder'}</button>` : `<button class="alt klein" data-doe="open" data-w="${esc(x.id)}">Aanpassen</button>`}</div></div>`; }).join('') || '<p class="mut">Je hebt nog geen schema.</p>'}
-    ${G.schemas.length && !opruimen ? '<p class="mut klein13">Veeg een schema naar links om het weg te halen.</p>' : ''}</div>`;
+      ${opruimen ? `<button class="alt klein rood" data-doe="sWeg" data-w="${esc(x.id)}" aria-label="${esc(x.naam)} verwijderen">${zekerSchema === x.id ? 'Zeker?' : 'Verwijder'}</button>` : `<button class="alt klein" data-doe="open" data-w="${esc(x.id)}">Aanpassen</button>`}</div></div>`; }).join('')}
+    ${G.schemas.length && !opruimen ? '<p class="mut klein13">Veeg een schema naar links om het weg te halen.</p>' : ''}</div>${scherm.nieuw && G.schemas.length ? nieuwBlad() : ''}`;
 }
 
 // Zet de knop Verwijder van één schema in beeld, of van geen enkel. Zonder het scherm opnieuw te tekenen, zodat het schuiven soepel blijft.
@@ -162,6 +170,8 @@ function neemSchemas(voorstel) {
 const huidig = () => G.schemas.find(x => x.id === scherm.open);
 const DOE = {
   open(b) { scherm.open = b.dataset.w; scherm.zeker = false; },
+  sNieuw() { scherm.nieuw = true; },
+  sNieuwDicht() {},
   terug() { scherm.open = null; scherm.chat = false; scherm.groep = false; scherm.standaard = false; scherm.zeker = false; },
   nieuw() { const id = nieuwId(); G.schemas.push({ id, naam: 'Nieuwe training', items: [] }); scherm.open = id; scherm.zeker = false; },
   kies() { scherm.kiezen = true; scherm.zoek = ''; },
@@ -176,6 +186,8 @@ const DOE = {
   sVeegWeg(b) { haalSchemaWeg(b.dataset.w); return false; },
   sWeg(b) { if (zekerSchema !== b.dataset.w) { zekerSchema = b.dataset.w; return; } haalSchemaWeg(b.dataset.w); return false; }
 };
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && scherm.nieuw) { scherm.nieuw = false; teken(); } });
 
 // Vegen: sleep een schema naar links en de knop Verwijder schuift van rechts in beeld. Omhoog en omlaag blijft gewoon scrollen.
 // Zet een rij na het slepen weer vast: open of dicht.
