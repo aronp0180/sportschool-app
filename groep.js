@@ -1,4 +1,4 @@
-// Groepen: je deelt per oefening je laatste keer en je record, en je totalen per week. Losse trainingen deel je niet.
+// Groepen: je deelt per oefening je laatste keer, je record en je vorige record, en je totalen per week. Losse trainingen deel je niet.
 // Al je groepen, ook Iedereen, zien je schema's, behalve die je privé houdt.
 // De code van een groep is ook de plek in de database. Zonder code is een groep niet te vinden.
 const CODETEKENS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // Zonder I, L, O, 0 en 1, want die lijken op elkaar.
@@ -244,7 +244,7 @@ function groepScherm() {
     ${A.uid ? '' : '<button class="go" data-doe="aMaak">Account maken</button>'}<button class="${A.uid ? 'go' : 'alt'}" data-doe="aInlog">Inloggen</button></div>`;
   const naam = G.naam ? '' : `<label class="mut">Je naam in de groep<input class="veld" id="gik" maxlength="20" autocomplete="name" value="${esc(groepVeld.ik ?? '')}"></label>`;
   const uit = groepNu(), algemeen = keuzeNu() === 'algemeen';
-  const ziet = `<p class="mut">De groep ziet je naam, je totalen per week en per oefening je record en je laatste keer. Ook je schema's worden gedeeld, zonder gewichten. Wil je dat niet, houd een schema dan privé bij Aanpassen.${algemeen ? ' Iedereen met een account kan lid worden en dit dan zien.' : ''}</p>`;
+  const ziet = `<p class="mut">De groep ziet je naam, je totalen per week en per oefening je record, je vorige record en je laatste keer. Ook je schema's worden gedeeld, zonder gewichten. Wil je dat niet, houd een schema dan privé bij Aanpassen.${algemeen ? ' Iedereen met een account kan lid worden en dit dan zien.' : ''}</p>`;
   const deel = algemeen ? '' : '<button class="rond" data-doe="gDeel" aria-label="Uitnodiging delen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9.5" cy="8" r="4"/><path d="M2.5 20.5c.5-4 3.3-6 7-6s6.5 2 7 6M19 7v6M16 10h6"/></svg></button>';
   const boven = `${uit ? `<div class="top"><div class="rij hoog"><h1 class="groepnaam">${esc(uit.naam)}</h1>${deel}</div></div>` : kop('', 'Train samen')}<div class="pad wissel">${groepWissel()}</div>`;
   if (!uit && algemeen) return `${boven}<div class="pad">${naam}${fout}<p>Vergelijk jezelf met iedereen die TrainClub gebruikt en ook lid is geworden.</p>
