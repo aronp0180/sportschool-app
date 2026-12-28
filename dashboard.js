@@ -1,5 +1,5 @@
 // Scherm "Dashboard": trainingen per week, grafiek, lichaamsgewicht, records en geschiedenis.
-let gekozen = null, wijze = 'kg', toonTabel = false, toonAantal = 10, openTraining = null, zekerVerwijder = null;
+let gekozen = null, opHerhalingen = false, toonTabel = false, toonAantal = 10, openTraining = null, zekerVerwijder = null;
 let weegOpen = false, weegTekst = '', toonWegingen = false, weegAantal = 30, zekerWeging = null;
 
 // Eén vaste opmaak voor datums en voor sorteren op naam. Die elke keer opnieuw laten maken is veel trager.
@@ -46,25 +46,10 @@ function herhalingen(id) {
   }
   return [...dagen].map(([datum, sets]) => ({ datum, sets, w: totaal(sets) }));
 }
-// Geschatte 1RM: het gewicht dat je naar schatting één keer kunt tillen. Volgens Epley is dat gewicht keer (1 + herhalingen / 30).
-// Bij één herhaling is het gewoon het gewicht zelf. Het blijft een schatting, daarom afgerond op hele kilo's.
-const rm = s => Math.round(s.reps > 1 ? s.kg * (1 + s.reps / 30) : s.kg);
-// De hoogste schatting per dag, met de set waar die uit komt.
-function schatting(id) {
-  const dagen = new Map();
-  for (const t of opDatum()) for (const o of t.oefeningen) {
-    if (o.oefening !== id) continue;
-    for (const x of o.sets) if (x.kg > 0 && !(rm(x) <= dagen.get(t.datum)?.w)) dagen.set(t.datum, { ...x, w: rm(x) });
-  }
-  return [...dagen].map(([datum, x]) => ({ datum, ...x }));
-}
-// wijze is wat je koos: 'kg' (zwaarste set), 'reps' (herhalingen samen) of 'rm' (geschatte 1RM).
 // Zonder extra gewicht valt er geen gewicht te tonen. Dan zie je altijd je herhalingen.
-// Bij een oefening met je eigen lichaamsgewicht zegt een 1RM over alleen het extra gewicht niets. Die keuze is er dan niet.
 function grafiekData() {
-  const zwaarste = verloop(gekozen), zonderGewicht = zwaarste.every(p => p.kg === 0), kanRm = !zonderGewicht && !G.oefeningen[gekozen].eigen;
-  const soort = zonderGewicht ? 'reps' : wijze === 'rm' && !kanRm ? 'kg' : wijze;
-  return { soort, opReps: soort === 'reps', zonderGewicht, kanRm, punten: soort === 'reps' ? herhalingen(gekozen) : soort === 'rm' ? schatting(gekozen) : zwaarste.map(p => ({ ...p, w: p.kg })) };
+  const zwaarste = verloop(gekozen), zonderGewicht = zwaarste.every(p => p.kg === 0), opReps = opHerhalingen || zonderGewicht;
+  return { opReps, zonderGewicht, punten: opReps ? herhalingen(gekozen) : zwaarste.map(p => ({ ...p, w: p.kg })) };
 }
 const metEenheid = (w, opReps) => opReps ? `${w}` : `${G.oefeningen[gekozen].eigen ? '+' : ''}${getal(w)} kg`;
 // Bijvoorbeeld "80 kg: 8, 8, 8, 7". Bij verschillende gewichten staat elke set apart.
@@ -73,7 +58,7 @@ function perSet(sets) {
   if (!sets.every(s => s.kg === kg)) return sets.map(s => setTekst(s, gekozen)).join(', ');
   return (G.oefeningen[gekozen].eigen && !kg ? '' : `${G.oefeningen[gekozen].eigen ? '+' : ''}${getal(kg)} kg: `) + sets.map(s => s.reps).join(', ');
 }
-const puntTekst = (p, soort) => soort === 'reps' ? perSet(p.sets) : soort === 'rm' ? `${getal(p.w)} kg, uit ${vorigeTekst(p, gekozen)}` : vorigeTekst(p, gekozen);
+const puntTekst = (p, opReps) => opReps ? perSet(p.sets) : vorigeTekst(p, gekozen);
 
 function weekBlok() {
   const nu = new Date(), dag = (nu.getDay() + 6) % 7;
@@ -91,15 +76,15 @@ function grafiekBlok() {
   const ids = gedaneOefeningen();
   if (!ids.length) return '<p class="pad mut">Na je eerste training zie je hier je vooruitgang.</p>';
   if (!ids.includes(gekozen)) gekozen = ids[0];
-  const { punten, soort, opReps, zonderGewicht, kanRm } = grafiekData(), eerste = punten[0], laatste = punten.at(-1), verschil = Math.round((laatste.w - eerste.w) * 100) / 100;
+  const { punten, opReps, zonderGewicht } = grafiekData(), eerste = punten[0], laatste = punten.at(-1), verschil = Math.round((laatste.w - eerste.w) * 100) / 100;
   const namen = [...ids].sort((a, b) => OP_NAAM.compare(G.oefeningen[a].naam, G.oefeningen[b].naam));
   return `<div class="pad"><h2>Vooruitgang</h2>
     <select class="veld" id="oefening" aria-label="Kies een oefening">${namen.map(id => `<option value="${esc(id)}" ${id === gekozen ? 'selected' : ''}>${esc(G.oefeningen[id].naam)}</option>`).join('')}</select>
-    ${zonderGewicht ? '' : `<div class="keus ${kanRm ? 'trio' : ''}" role="group" aria-label="Wat wil je zien"><button data-doe="dGewicht" aria-pressed="${soort === 'kg'}">Gewicht</button><button data-doe="dReps" aria-pressed="${opReps}">Herhalingen</button>${kanRm ? `<button data-doe="dRm" aria-pressed="${soort === 'rm'}" aria-label="Geschatte 1RM">1RM</button>` : ''}</div>`}
-    <div><p class="groot">${metEenheid(laatste.w, opReps)}</p><p class="mut">${opReps ? 'Herhalingen samen' : soort === 'rm' ? 'Geschatte 1RM' : 'Zwaarste set'} op ${kort(laatste.datum)}${punten.length > 1 ? `, ${verschil ? `${verschil > 0 ? '+' : '−'}${getal(Math.abs(verschil))}${opReps ? '' : ' kg'}` : 'gelijk'} sinds ${kort(eerste.datum)}` : ''}</p>${opReps ? `<p class="mut"><b>${perSet(laatste.sets)}</b> per set</p>` : soort === 'rm' ? `<p class="mut">Uit <b>${vorigeTekst(laatste, gekozen)}</b>. Een schatting van wat je één keer kunt tillen.</p>` : ''}</div>
+    ${zonderGewicht ? '' : `<div class="keus" role="group" aria-label="Wat wil je zien"><button data-doe="dGewicht" aria-pressed="${!opReps}">Gewicht</button><button data-doe="dReps" aria-pressed="${opReps}">Herhalingen</button></div>`}
+    <div><p class="groot">${metEenheid(laatste.w, opReps)}</p><p class="mut">${opReps ? 'Herhalingen samen' : 'Zwaarste set'} op ${kort(laatste.datum)}${punten.length > 1 ? `, ${verschil ? `${verschil > 0 ? '+' : '−'}${getal(Math.abs(verschil))}${opReps ? '' : ' kg'}` : 'gelijk'} sinds ${kort(eerste.datum)}` : ''}</p>${opReps ? `<p class="mut"><b>${perSet(laatste.sets)}</b> per set</p>` : ''}</div>
     ${punten.length > 1 ? `<div class="grafiek"><svg id="grafiek" role="img" aria-label="Verloop van ${esc(G.oefeningen[gekozen].naam)}, van ${metEenheid(eerste.w, opReps)} naar ${metEenheid(laatste.w, opReps)}"></svg><div id="tip" hidden></div></div>
       <button class="link links" data-doe="dTabel" aria-expanded="${toonTabel}">${toonTabel ? 'Verberg tabel' : 'Toon als tabel'}</button>
-      ${toonTabel ? `<table><tr><th>Datum</th><th>${opReps ? 'Per set' : soort === 'rm' ? 'Geschatte 1RM' : 'Beste set'}</th></tr>${[...punten].reverse().map(p => `<tr><td>${kort(p.datum)}</td><td>${puntTekst(p, soort)}</td></tr>`).join('')}</table>` : ''}`
+      ${toonTabel ? `<table><tr><th>Datum</th><th>${opReps ? 'Per set' : 'Beste set'}</th></tr>${[...punten].reverse().map(p => `<tr><td>${kort(p.datum)}</td><td>${puntTekst(p, opReps)}</td></tr>`).join('')}</table>` : ''}`
     : '<p class="mut">De grafiek verschijnt na je tweede keer.</p>'}</div>`;
 }
 
@@ -119,6 +104,10 @@ function geschiedenisBlok() {
   }).join('')}</div>${lijst.length > toonAantal ? '<button class="alt" data-doe="dMeer">Toon meer</button>' : ''}</div>`;
 }
 
+// Lichaamsgewicht bijhouden staat voorlopig uit (sinds versie 64). Het blok staat dan niet op het dashboard.
+// De code blijft, en ook de metingen die er al zijn: ze blijven op het toestel, in je account en in Kopie bewaren, en Alles leeghalen wist ze.
+// Weer aanzetten: maak hier true van en verhoog de versie in sw.js. De tests in t17-gewicht.mjs draaien met de schakelaar aan.
+const GEWICHT_AAN = false;
 // Lichaamsgewicht bijhouden is een keuze. Wie het niet gebruikt, ziet alleen onderaan het dashboard een knop.
 // G.gewicht is een lijst met per dag één meting, { datum, kg }, op volgorde van datum. Hij gaat mee naar je account. Een groep ziet hem niet.
 const houdtGewichtBij = () => G.gewicht.length > 0 || weegOpen;
@@ -154,12 +143,13 @@ document.addEventListener('input', e => { if (e.target.id === 'wkg') weegTekst =
 
 // Houd je je lichaamsgewicht bij, dan staat het bij je vooruitgang. Anders staat de knop helemaal onderaan.
 function dashboardScherm() {
-  return `${weekBlok()}${opslagFout ? '<p class="pad" role="alert">Opslaan lukt niet op dit apparaat.</p>' : ''}${grafiekBlok()}${houdtGewichtBij() ? gewichtBlok() : ''}${recordBlok()}${geschiedenisBlok()}${houdtGewichtBij() ? '' : gewichtBlok()}`;
+  const gewicht = GEWICHT_AAN ? gewichtBlok() : '';
+  return `${weekBlok()}${opslagFout ? '<p class="pad" role="alert">Opslaan lukt niet op dit apparaat.</p>' : ''}${grafiekBlok()}${houdtGewichtBij() ? gewicht : ''}${recordBlok()}${geschiedenisBlok()}${houdtGewichtBij() ? '' : gewicht}`;
 }
 
 // Tekent de grafiek van de gekozen oefening en, als je dat bijhoudt, die van je lichaamsgewicht.
 function tekenGrafiek() {
-  if ($('#grafiek')) { const { punten, soort } = grafiekData(); tekenLijn($('#grafiek'), $('#tip'), punten, p => puntTekst(p, soort)); }
+  if ($('#grafiek')) { const { punten, opReps } = grafiekData(); tekenLijn($('#grafiek'), $('#tip'), punten, p => puntTekst(p, opReps)); }
   if ($('#weeggrafiek')) tekenLijn($('#weeggrafiek'), $('#weegtip'), G.gewicht.map(x => ({ ...x, w: x.kg })), p => `${getal(p.kg)} kg`);
 }
 // Een lijn door de punten P in het vak v. tekst(p) staat erbij als je een punt aanwijst.
@@ -185,9 +175,8 @@ function tekenLijn(v, tip, P, tekst) {
 }
 
 Object.assign(DOE, {
-  dGewicht() { wijze = 'kg'; },
-  dReps() { wijze = 'reps'; },
-  dRm() { wijze = 'rm'; },
+  dGewicht() { opHerhalingen = false; },
+  dReps() { opHerhalingen = true; },
   dTabel() { toonTabel = !toonTabel; },
   dMeer() { toonAantal += 20; },
   dOpen(b) { openTraining = openTraining === b.dataset.w ? null : b.dataset.w; },
