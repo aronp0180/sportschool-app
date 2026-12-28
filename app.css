@@ -124,6 +124,7 @@ h1{font-size:46px;line-height:1.1}h2{font-size:25px;line-height:1.15}
 
 /* Account en groep */
 .mail{overflow-wrap:anywhere;color:var(--ink)}[role=alert]{color:var(--mark)}.ruim{margin-top:20px}
+.wwveld{position:relative}.wwveld .veld{padding-right:96px}.wwveld .link{position:absolute;right:0;bottom:0;min-height:52px;padding:0 16px}
 .uitleg{display:grid;gap:10px;font-size:15px}
 .veld.code{font-family:var(--sport);font-size:26px;letter-spacing:.08em;text-transform:uppercase}.veld.code::placeholder{color:#6a6a72}
 .groepcode{font-family:var(--sport);font-size:46px;letter-spacing:.06em;line-height:1.15;user-select:all;-webkit-user-select:all}
