@@ -67,7 +67,8 @@ function leesVoorstel(lijst) {
 }
 
 // Een korte samenvatting van je laatste 12 weken, zodat de AI een schema kan maken dat bij je past.
-// Zonder je naam, de datums of je lichaamsgewicht. Gaat alleen mee als je dat zelf aanzet (A.aiTrainingen).
+// Zonder je naam, de datums of je lichaamsgewicht. Gaat mee, tenzij je het in de chat uitzet.
+const trainingenMee = () => A.aiTrainingen !== false;
 function mijnTrainingen() {
   const dagen = (van, tot) => Math.round((dagVan(tot) - dagVan(van)) / 864e5), alles = opDatum(), eind = alles.at(-1)?.datum;
   if (!eind) return '';
@@ -95,9 +96,9 @@ function mijnTrainingen() {
     })
   ].join('\n').slice(0, 3000);
 }
-// Wat de AI over je mag weten: je schema's en, als je dat aanzet, je trainingen. Samen hooguit 6000 tekens.
+// Wat de AI over je mag weten: je schema's en, als je dat niet uitzet, je trainingen. Samen hooguit 6000 tekens.
 function mijnGegevens() {
-  const t = A.aiTrainingen ? mijnTrainingen() : '';
+  const t = trainingenMee() ? mijnTrainingen() : '';
   return t ? `${mijnSchemas().slice(0, 2900) || 'geen'}\n\nTrainingen van de gebruiker, met per oefening de zwaarste set:\n${t}` : mijnSchemas();
 }
 const mijnSchemas = () => G.schemas.filter(s => s.items.length).map(s => `${s.naam}: ${s.items.map(i => `${VAST.has(i.oefening) ? i.oefening + ' ' : ''}${G.oefeningen[i.oefening].naam} ${i.sets}x${i.reps}`).join(', ')}`).join('\n').slice(0, 6000);
@@ -156,8 +157,8 @@ function vragenBlok() {
 const chatBegin = () => `<p class="mut">Typ je wens, plak je eigen schema of stel een vraag over trainen. Bijvoorbeeld: bench 4x8, incline 3x10, dan triceps.</p>
     <button class="alt" data-doe="cVragen">Help me kiezen</button>
     <button class="alt" data-doe="oBestand">Trainingen overzetten uit Strong of Hevy</button>
-    ${G.trainingen.length ? `<button class="rij deelknop" role="switch" aria-checked="${!!A.aiTrainingen}" data-doe="cTrainingen"><span>Mijn trainingen gebruiken<small class="mut">De AI ziet dan je oefeningen, sets en gewichten.</small></span><i></i></button>` : ''}
-    <p class="mut klein13">Je berichten${A.aiTrainingen && G.trainingen.length ? ", schema's en een samenvatting van je trainingen" : " en schema's"} gaan naar Google Gemini. De AI kan fouten maken. Deel geen medische gegevens. Vanaf 18 jaar.</p>`;
+    ${G.trainingen.length ? `<button class="rij deelknop" role="switch" aria-checked="${trainingenMee()}" data-doe="cTrainingen"><span>Mijn trainingen gebruiken<small class="mut">De AI past je schema dan aan jou aan.</small></span><i></i></button>` : ''}
+    <p class="mut klein13">Je chat${trainingenMee() && G.trainingen.length ? ", schema's en trainingen" : " en schema's"} gaan naar Google om je te helpen. De AI kan fouten maken. Deel geen medische gegevens. Vanaf 18 jaar.</p>`;
 const gesprek = () => (chat.vragen ? vragenBlok() : chat.regels.length || chat.inlaad ? '' : chatBegin())
   + chat.regels.map((r, i) => `${i === chat.inlaad?.na ? overzetBlok() : ''}<div class="bel ${r.van}"><span class="lees">${r.van === 'ik' ? 'Jij' : 'AI'}: </span>${esc(r.kort || r.tekst)}</div>${r.voorstel ? voorstelBlok(r, i) : ''}`).join('')
   + (chat.inlaad?.na >= chat.regels.length ? overzetBlok() : '')
@@ -199,8 +200,8 @@ Object.assign(DOE, {
   cVragen() { chat.vragen = { stap: 0, antw: {} }; tekenChat(true); return false; },
   cAntwoord(b) { beantwoord(b.dataset.w); return false; },
   cEigen() { $('#ctekst').focus(); return false; },
-  // Staat uit tot je het zelf aanzet. De keuze hoort bij je account op dit toestel.
-  cTrainingen(b) { A.aiTrainingen = !A.aiTrainingen; bewaarAccount().catch(() => {}); tekenChat(); $('[data-doe=cTrainingen]')?.focus(); return false; },
+  // Staat aan tot je het zelf uitzet. De keuze hoort bij je account op dit toestel.
+  cTrainingen(b) { A.aiTrainingen = !trainingenMee(); bewaarAccount().catch(() => {}); tekenChat(); $('[data-doe=cTrainingen]')?.focus(); return false; },
   cVorige() { if (chat.vragen.stap) chat.vragen.stap--; else chat.vragen = null; tekenChat(true); return false; },
   cOpnieuw() { stuurChat(); return false; },
   cBewaar(b) {
