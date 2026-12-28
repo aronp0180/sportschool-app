@@ -1,9 +1,10 @@
 // Scherm "Dashboard": trainingen per week, grafiek, lichaamsgewicht, records en geschiedenis.
-let gekozen = null, wijze = 'kg', toonTabel = false, toonAantal = 10, openTraining = null, zekerVerwijder = null;
+let gekozen = null, wijze = 'kg', toonTabel = false, toonAantal = 3, openTraining = null, zekerVerwijder = null;
 let weegOpen = false, weegTekst = '', toonWegingen = false, weegAantal = 30, zekerWeging = null;
 
 // Eén vaste opmaak voor datums en voor sorteren op naam. Die elke keer opnieuw laten maken is veel trager.
 const DAG_KORT = new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'short', timeZone: 'UTC' }), DAG_JAAR = new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const MAAND = new Intl.DateTimeFormat('nl-NL', { month: 'short' });
 const OP_NAAM = new Intl.Collator('nl');
 const kort = datum => { const [j, m, d] = datum.split('-'); return (j === String(new Date().getFullYear()) ? DAG_KORT : DAG_JAAR).format(Date.UTC(j, m - 1, d)); };
 const beterDan = (a, b) => !b || a.kg > b.kg || (a.kg === b.kg && a.reps > b.reps);
@@ -79,12 +80,12 @@ function weekBlok() {
   const nu = new Date(), dag = (nu.getDay() + 6) % 7;
   const weken = Array.from({ length: 8 }, (_, i) => {
     const grens = x => dagSleutel(new Date(nu.getFullYear(), nu.getMonth(), nu.getDate() - dag - (7 - i) * 7 + x)), van = grens(0), tot = grens(7);
-    return { label: +van.slice(8) + '/' + +van.slice(5, 7), n: G.trainingen.filter(t => t.datum >= van && t.datum < tot).length };
+    return { van, label: +van.slice(8) + '/' + +van.slice(5, 7), n: G.trainingen.filter(t => t.datum >= van && t.datum < tot).length };
   });
   const hoogste = Math.max(3, ...weken.map(w => w.n)), n = weken[7].n;
-  return `<div class="top"><div class="rij hoog"><h1>${n} ${n === 1 ? 'training' : 'trainingen'} deze week</h1>${accountKnop()}</div>
-    <div class="weken" role="img" aria-label="Trainingen per week: ${weken.map(w => `week van ${w.label}: ${w.n}`).join(', ')}">${weken.map((w, i) => { const h = Math.round(w.n / hoogste * 66); return `<div class="${i === 7 ? 'nu' : ''}"><b>${w.n}</b><svg width="10" height="${h}"><rect width="10" height="${h + 4}" rx="4"/></svg><span>${w.label}</span></div>`; }).join('')}</div>
-    <p class="mut klein13">Per week, met de maandag eronder</p></div>`;
+  return `<div class="top"><div class="rij hoog"><h1 class="dezeweek">${n} ${n === 1 ? 'training' : 'trainingen'} deze week</h1>${accountKnop()}</div>
+    <div class="weken" role="img" aria-label="Trainingen per week: ${weken.map(w => `week van ${w.label}: ${w.n}`).join(', ')}">${weken.map((w, i) => { const h = Math.max(3, Math.round(w.n / hoogste * 64)); return `<div class="${i === 7 ? 'nu' : ''}"><b>${w.n || ''}</b><svg height="${h}"><rect width="100%" height="${h + 4}" rx="${w.n ? 4 : 1}"/></svg></div>`; }).join('')}</div>
+    <div class="rij weekas"><span>${kort(weken[0].van)}</span><span>deze week</span></div></div>`;
 }
 
 function grafiekBlok() {
@@ -92,31 +93,28 @@ function grafiekBlok() {
   if (!ids.length) return '<p class="pad mut">Na je eerste training zie je hier je vooruitgang.</p>';
   if (!ids.includes(gekozen)) gekozen = ids[0];
   const { punten, soort, opReps, zonderGewicht, kanRm } = grafiekData(), eerste = punten[0], laatste = punten.at(-1), verschil = Math.round((laatste.w - eerste.w) * 100) / 100;
-  const namen = [...ids].sort((a, b) => OP_NAAM.compare(G.oefeningen[a].naam, G.oefeningen[b].naam));
+  const top = record(gekozen), namen = [...ids].sort((a, b) => OP_NAAM.compare(G.oefeningen[a].naam, G.oefeningen[b].naam));
   return `<div class="pad"><h2>Vooruitgang</h2>
     <select class="veld" id="oefening" aria-label="Kies een oefening">${namen.map(id => `<option value="${esc(id)}" ${id === gekozen ? 'selected' : ''}>${esc(G.oefeningen[id].naam)}</option>`).join('')}</select>
-    ${zonderGewicht ? '' : `<div class="keus ${kanRm ? 'trio' : ''}" role="group" aria-label="Wat wil je zien"><button data-doe="dGewicht" aria-pressed="${soort === 'kg'}">Gewicht</button><button data-doe="dReps" aria-pressed="${opReps}">Herhalingen</button>${kanRm ? `<button data-doe="dRm" aria-pressed="${soort === 'rm'}" aria-label="Geschatte 1RM">1RM</button>` : ''}</div>`}
-    <div><p class="groot">${metEenheid(laatste.w, opReps)}</p><p class="mut">${opReps ? 'Herhalingen samen' : soort === 'rm' ? 'Geschatte 1RM' : 'Zwaarste set'} op ${kort(laatste.datum)}${punten.length > 1 ? `, ${verschil ? `${verschil > 0 ? '+' : '−'}${getal(Math.abs(verschil))}${opReps ? '' : ' kg'}` : 'gelijk'} sinds ${kort(eerste.datum)}` : ''}</p>${opReps ? `<p class="mut"><b>${perSet(laatste.sets)}</b> per set</p>` : soort === 'rm' ? `<p class="mut">Uit <b>${vorigeTekst(laatste, gekozen)}</b>. Een schatting van wat je één keer kunt tillen.</p>` : ''}</div>
+    ${zonderGewicht ? '' : `<div class="keus" role="group" aria-label="Wat wil je zien"><button data-doe="dGewicht" aria-pressed="${soort === 'kg'}">Gewicht</button><button data-doe="dReps" aria-pressed="${opReps}">Herhalingen</button></div>`}
+    <div class="cijfer"><p class="groot">${metEenheid(laatste.w, opReps)}</p>${punten.length > 1 ? `<p class="sinds"><b class="${verschil > 0 ? 'op' : ''}">${verschil ? `${verschil > 0 ? '+' : '−'}${getal(Math.abs(verschil))}${opReps ? '' : ' kg'}` : 'Gelijk'}</b>sinds ${kort(eerste.datum)}</p>` : ''}</div>
+    <p class="mut onderschrift">${opReps ? 'Herhalingen samen' : 'Zwaarste set'} op ${kort(laatste.datum)}${opReps ? `: <b>${perSet(laatste.sets)}</b>` : ''}</p>
     ${punten.length > 1 ? `<div class="grafiek"><svg id="grafiek" role="img" aria-label="Verloop van ${esc(G.oefeningen[gekozen].naam)}, van ${metEenheid(eerste.w, opReps)} naar ${metEenheid(laatste.w, opReps)}"></svg><div id="tip" hidden></div></div>
       <button class="link links" data-doe="dTabel" aria-expanded="${toonTabel}">${toonTabel ? 'Verberg tabel' : 'Toon als tabel'}</button>
       ${toonTabel ? `<table><tr><th>Datum</th><th>${opReps ? 'Per set' : soort === 'rm' ? 'Geschatte 1RM' : 'Beste set'}</th></tr>${[...punten].reverse().map(p => `<tr><td>${kort(p.datum)}</td><td>${puntTekst(p, soort)}</td></tr>`).join('')}</table>` : ''}`
-    : '<p class="mut">De grafiek verschijnt na je tweede keer.</p>'}</div>`;
-}
-
-function recordBlok() {
-  const lijst = gedaneOefeningen().map(id => ({ id, ...record(id) })).sort((a, b) => a.datum < b.datum ? 1 : a.datum > b.datum ? -1 : 0);
-  return lijst.length ? `<div class="pad"><h2>Records</h2><div>${lijst.map(r => `<div class="item rij"><span>${esc(G.oefeningen[r.id].naam)}<br><span class="mut">${kort(r.datum)}</span></span><b class="waarde">${vorigeTekst(r, r.id)}</b></div>`).join('')}</div></div>` : '';
+    : '<p class="mut">De grafiek verschijnt na je tweede keer.</p>'}
+    <div class="rij record"><span>Record<small>${kort(top.datum)}</small></span><b class="waarde">${vorigeTekst(top, gekozen)}</b></div></div>`;
 }
 
 function geschiedenisBlok() {
   const lijst = opDatum().reverse();
   if (!lijst.length) return '';
-  return `<div class="pad"><h2>Geschiedenis</h2><div>${lijst.slice(0, toonAantal).map(t => {
+  return `<div class="pad"><h2>Laatste trainingen</h2><div class="stlijst">${lijst.slice(0, toonAantal).map(t => {
     const open = openTraining === t.id;
-    return `<div class="lijn"><button class="rij keuze" data-doe="dOpen" data-w="${esc(t.id)}" aria-expanded="${open}"><span>${esc(t.naam)}<br><span class="mut">${kort(t.datum)}${t.minuten ? `, ${t.minuten} min` : ''}</span></span><span class="mut" aria-hidden="true">${open ? '−' : '+'}</span></button>
+    return `<div class="st ${open ? 'open' : ''}"><button class="stkop" data-doe="dOpen" data-w="${esc(t.id)}" aria-expanded="${open}"><span class="stdag"><b>${+t.datum.slice(8)}</b>${MAAND.format(dagVan(t.datum))}</span><span class="stnaam"><b>${esc(t.naam)}</b><small>${t.datum.slice(0, 4) === String(new Date().getFullYear()) ? '' : t.datum.slice(0, 4) + ', '}${t.oefeningen.length} ${t.oefeningen.length === 1 ? 'oefening' : 'oefeningen'}${t.minuten ? `, ${t.minuten} min` : ''}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
       ${open ? `${t.oefeningen.map(o => `<p class="oef">${esc(G.oefeningen[o.oefening].naam)}<br><span class="mut">${o.sets.map(s => `<span class="heel">${setTekst(s, o.oefening)}</span>`).join(', ')}</span></p>`).join('')}
         <button class="alt" data-doe="dVerwijder" data-w="${esc(t.id)}">${zekerVerwijder === t.id ? 'Zeker weten? Tik nog een keer' : 'Deze training verwijderen'}</button>` : ''}</div>`;
-  }).join('')}</div>${lijst.length > toonAantal ? '<button class="alt" data-doe="dMeer">Toon meer</button>' : ''}</div>`;
+  }).join('')}</div>${lijst.length > toonAantal ? '<button class="alt" data-doe="dMeer">Toon oudere trainingen</button>' : ''}</div>`;
 }
 
 // Lichaamsgewicht bijhouden is een keuze. Wie het niet gebruikt, ziet alleen onderaan het dashboard een knop.
@@ -154,7 +152,7 @@ document.addEventListener('input', e => { if (e.target.id === 'wkg') weegTekst =
 
 // Houd je je lichaamsgewicht bij, dan staat het bij je vooruitgang. Anders staat de knop helemaal onderaan.
 function dashboardScherm() {
-  return `${weekBlok()}${opslagFout ? '<p class="pad" role="alert">Opslaan lukt niet op dit apparaat.</p>' : ''}${grafiekBlok()}${houdtGewichtBij() ? gewichtBlok() : ''}${recordBlok()}${geschiedenisBlok()}${houdtGewichtBij() ? '' : gewichtBlok()}`;
+  return `${weekBlok()}${opslagFout ? '<p class="pad" role="alert">Opslaan lukt niet op dit apparaat.</p>' : ''}${grafiekBlok()}${geschiedenisBlok()}`;
 }
 
 // Tekent de grafiek van de gekozen oefening en, als je dat bijhoudt, die van je lichaamsgewicht.
@@ -173,7 +171,7 @@ function tekenLijn(v, tip, P, tekst) {
   let s = '';
   for (let q = onder; q <= boven; q += stap) s += `<line class="as" x1="38" x2="${w}" y1="${Y(q)}" y2="${Y(q)}"/><text x="0" y="${Y(q) + 4}">${q}</text>`;
   const stip = p => `<circle cx="${X(p)}" cy="${Y(p.w)}" r="6"/>`;
-  v.innerHTML = `${s}<polyline points="${P.map(p => X(p) + ',' + Y(p.w)).join(' ')}"/><g class="stip">${stip(P.at(-1))}</g><text x="40" y="${h - 6}">${kort(P[0].datum)}</text><text x="${w}" y="${h - 6}" text-anchor="end">${kort(P.at(-1).datum)}</text>`;
+  v.innerHTML = `${s}<polygon points="${X(P[0])},${Y(onder)} ${P.map(p => X(p) + ',' + Y(p.w)).join(' ')} ${X(P.at(-1))},${Y(onder)}"/><polyline points="${P.map(p => X(p) + ',' + Y(p.w)).join(' ')}"/><g class="stip">${stip(P.at(-1))}</g><text x="40" y="${h - 6}">${kort(P[0].datum)}</text><text x="${w}" y="${h - 6}" text-anchor="end">${kort(P.at(-1).datum)}</text>`;
   v.onpointermove = v.onpointerdown = e => {
     const x = e.clientX - v.getBoundingClientRect().left, p = P.reduce((m, q) => Math.abs(X(q) - x) < Math.abs(X(m) - x) ? q : m);
     v.querySelector('.stip').innerHTML = stip(p);
