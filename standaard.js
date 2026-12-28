@@ -7,7 +7,7 @@ const STANDAARD = [
     ['Full body A', 'b20 3 10, b0 3 12, b13 3 12, b7 3 15'],
     ['Full body B', 'b16 3 10, b69 3 12, b237 3 15, b200 3 15'],
     ['Full body C', 'b22 3 12, b76 3 12, b1 3 15, b130 3 20']] },
-  { id: 'fb-2', soort: 'full', naam: 'Full body, 2 dagen', dagen: 2, voor: 'alle niveaus', uitleg: 'Alles in twee langere trainingen. Handig als je weinig dagen hebt.', bron: 'Hevy', trainingen: [
+  { id: 'fb-2', soort: 'full', naam: 'Full body, lange dagen', dagen: 2, voor: 'alle niveaus', uitleg: 'Alles in twee langere trainingen. Handig als je weinig dagen hebt.', bron: 'Hevy', trainingen: [
     ['Full body 1', 'b13 3 12, b20 3 12, b69 3 12, b1 3 12, b226 3 15, b7 3 15, b169 3 15, b17 3 15'],
     ['Full body 2', 'b128 3 10, b14 3 10, b237 3 12, b22 3 12, b30 3 15, b200 3 15, b6 3 15, b295 3 20']] },
   { id: 'fb-kracht', soort: 'full', naam: 'Full body voor kracht', dagen: 3, voor: 'gevorderd, kracht', uitleg: 'De grote oefeningen met de stang: een zware, een gemiddelde en een lichte dag. Voor wie de techniek al kent.', bron: 'Hevy', trainingen: [
@@ -24,7 +24,7 @@ const STANDAARD = [
     ['Full body deadlift', 'b109 3 5, b14 3 8, b16 3 10, b13 3 10, b6 2 12, b169 2 12, b308 2 45'],
     ['Full body squat', 'b247 3 5, b75 3 10, b10 3 15, b1 3 12, b25 3 20, b333 2 12'],
     ['Full body bankdrukken', 'b0 3 5, b22 3 10, b24 3 12, b17 3 15, b69 3 12, b170 2 12, b197 2 12, b337 2 12']] },
-  { id: 'fb-mix', soort: 'full', naam: 'Full body met gewicht en eigen gewicht', dagen: 3, voor: 'gevorderd', uitleg: 'Stang en dumbbells, samen met pull-ups, dips en push-ups.', bron: 'Set For Set', trainingen: [
+  { id: 'fb-mix', soort: 'full', naam: 'Full body, gemengd', dagen: 3, voor: 'gevorderd', uitleg: 'Stang en dumbbells, samen met pull-ups, dips en push-ups.', bron: 'Set For Set', trainingen: [
     ['Full body mix 1', 'b20 3 10, b0 3 12, b9 3 0, b17 3 20, b6 3 12, b213 3 12, b308 3 45'],
     ['Full body mix 2', 'b128 3 12, b14 3 10, b22 3 15, b3 3 0, b7 3 15, b200 3 15, b312 3 12'],
     ['Full body mix 3', 'b15 3 8, b1 3 12, b134 3 15, b75 3 12, b215 3 10, b99 3 10']] },
@@ -39,7 +39,7 @@ const STANDAARD = [
   { id: 'pp-2', soort: 'push', naam: 'Push en pull met benen', dagen: 2, voor: 'gevorderd', uitleg: 'Zonder aparte beendag: de benen zitten verdeeld over push en pull.', bron: 'Set For Set', trainingen: [
     ['Push met benen', 'b20 4 6, b0 4 6, b273 3 20, b16 3 10, b23 2 15, b30 2 12, b17 2 15, b200 2 15, b295 3 15'],
     ['Pull met benen', 'b15 4 5, b70 4 8, b75 3 8, b69 3 10, b24 3 15, b130 3 15, b6 3 15, b319 3 10']] },
-  { id: 'ppl-6', soort: 'push', naam: 'Push, pull, benen, 6 dagen', dagen: 6, voor: 'gevorderd', uitleg: 'Elke soort twee keer per week, met andere oefeningen. Voor wie bijna elke dag traint.', bron: 'Hevy', trainingen: [
+  { id: 'ppl-6', soort: 'push', naam: 'Push, pull, benen dubbel', dagen: 6, voor: 'gevorderd', uitleg: 'Elke soort twee keer per week, met andere oefeningen. Voor wie bijna elke dag traint.', bron: 'Hevy', trainingen: [
     ['Push 1', 'b0 3 10, b129 3 12, b40 2 15, b28 2 20'],
     ['Pull 1', 'b9 3 10, b13 3 12, b6 2 15, b130 2 25'],
     ['Benen 1', 'b20 3 10, b75 3 10, b293 3 12, b226 3 15, b297 3 12'],
@@ -87,7 +87,7 @@ const STANDAARD = [
     ['Rug', 'b87 3 10, b76 3 12, b10 3 12, b69 3 15'],
     ['Benen', 'b20 3 10, b75 3 12, b22 3 12, b226 3 15, b23 3 15, b25 3 20'],
     ['Armen en buik', 'b170 3 10, b45 3 10, b7 3 12, b5 3 12, b172 2 15, b200 2 15, b310 3 15, b337 3 15']] },
-  { id: 'ul-2', soort: 'split', naam: 'Boven en onder, 2 dagen', dagen: 2, voor: 'alle niveaus', uitleg: 'Eén dag bovenlichaam en één dag onderlichaam.', bron: 'Hevy', trainingen: [
+  { id: 'ul-2', soort: 'split', naam: 'Boven en onder, kort', dagen: 2, voor: 'alle niveaus', uitleg: 'Eén dag bovenlichaam en één dag onderlichaam.', bron: 'Hevy', trainingen: [
     ['Bovenlichaam', 'b0 3 10, b14 3 10, b13 3 12, b16 3 12, b17 3 15, b8 3 15, b7 3 15, b169 3 15'],
     ['Onderlichaam', 'b20 3 10, b75 3 10, b22 3 12, b226 3 15, b25 3 20']] },
   { id: 'ulu-3', soort: 'split', naam: 'Nadruk op bovenlichaam', dagen: 3, voor: 'alle niveaus', uitleg: 'Twee keer bovenlichaam met andere oefeningen, en één beendag ertussen.', bron: 'Hevy', trainingen: [
@@ -125,11 +125,11 @@ function standaardScherm() {
   const soort = scherm.stSoort || 'full';
   return `<div class="top"><div class="rij"><span class="mut">Schema's</span><button class="link" data-doe="terug">Terug</button></div><h1>Standaard schema's</h1></div><div class="pad">
     <div class="keus trio" role="group" aria-label="Soort schema">${STSOORTEN.map(([w, t]) => `<button data-doe="stSoort" data-w="${w}" aria-pressed="${w === soort}">${t}</button>`).join('')}</div>
-    <div>${STANDAARD.filter(s => s.soort === soort).map(s => {
+    <div class="stlijst">${STANDAARD.filter(s => s.soort === soort).map(s => {
       const open = scherm.stToon === s.id, mist = stMist(s);
-      return `<div class="lijn"><button class="keuze rij" data-doe="stToon" data-w="${s.id}" aria-expanded="${open}"><span><b class="lid">${s.naam}</b><small class="mut stdag">${s.dagen} dagen per week, ${s.voor}</small></span><span class="mut" aria-hidden="true">${open ? '−' : '+'}</span></button>
-        ${open ? `<p class="mut">${s.uitleg}</p>${s.trainingen.map(([naam, tekst]) => `<div class="regel"><b>${naam}</b><p class="mut">${stItems(tekst).map(i => `${esc((G.oefeningen[i.id] || VAST.get(i.id)).naam)} <span class="heel">${i.sets} × ${reps(i.reps)}</span>`).join(', ')}</p></div>`).join('')}
-          <p class="mut klein13">Naar een schema van ${s.bron}.</p><button class="go stneem" data-doe="stNeem" data-w="${s.id}" ${mist ? '' : 'disabled'}>${mist ? "Zet bij mijn schema's" : 'Toegevoegd'}</button>` : ''}</div>`;
+      return `<div class="st${open ? ' open' : ''}"><button class="stkop" data-doe="stToon" data-w="${s.id}" aria-expanded="${open}"><span class="stdag"><b>${s.dagen}</b> dagen</span><span class="stnaam"><b>${s.naam}</b><small>${hoofdletter(s.voor)}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        ${open ? `<p class="mut">${s.uitleg}</p>${s.trainingen.map(([naam, tekst]) => `<h2>${naam}</h2><ul>${stItems(tekst).map(i => `<li><span>${esc((G.oefeningen[i.id] || VAST.get(i.id)).naam)}</span> <b>${i.sets} × ${reps(i.reps)}</b></li>`).join('')}</ul>`).join('')}
+          <button class="go" data-doe="stNeem" data-w="${s.id}" ${mist ? '' : 'disabled'}>${mist ? "Zet bij mijn schema's" : 'Toegevoegd'}</button><p class="mut bron">Naar een schema van ${s.bron}</p>` : ''}</div>`;
     }).join('')}</div>
     <p class="mut klein13">Je kunt alles daarna zelf aanpassen. Begin met een gewicht waarmee je alle herhalingen netjes haalt.</p></div>`;
 }

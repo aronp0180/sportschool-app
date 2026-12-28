@@ -145,8 +145,15 @@ h1{font-size:46px;line-height:1.1}h2{font-size:25px;line-height:1.15}
 .weeg{display:flex;gap:8px;margin-top:6px}.weeg .veld{flex:1;min-width:0}.weeg .alt{min-width:104px}.meting span{flex:1}.meting .link{min-width:88px;padding-left:16px;text-align:right}
 .rang{list-style:none;margin:4px 0 0;padding:0}.rang li{padding:12px 0}.rang b{font-weight:600;font-size:18px;overflow-wrap:anywhere}.rang .rij>span{flex:none;font-family:var(--sport);font-size:24px;line-height:1.2;text-transform:uppercase}
 .staaf{height:8px;margin:7px 0 5px}.staaf svg{display:block;fill:#5c5c66}.rang .ik .staaf svg{fill:var(--mark)}.rang small{font-size:14px;color:var(--mut)}
-/* Standaard schema's: de naam met het aantal dagen eronder, en de knop onder een opengeklapt schema. */
-.stdag{display:block;font-size:14px;margin-top:2px}.stneem{margin:14px 0 20px}
+/* Standaard schema's: links het aantal dagen in oranje, daarnaast de naam. Opengeklapt staat elke oefening op een eigen regel. */
+.stlijst{border-top:1px solid var(--line)}.st{border-bottom:1px solid var(--line)}
+.stkop{display:grid;grid-template-columns:36px 1fr 22px;align-items:center;gap:14px;width:100%;min-height:76px;padding:10px 0;text-align:left;border-radius:0}
+.stdag{text-align:center;font-size:12px;line-height:1.2;color:var(--mut)}.stdag b{display:block;font-family:var(--sport);font-weight:400;font-size:34px;line-height:1.1;color:var(--mark)}
+.stnaam b{display:block;font-weight:600;font-size:18px;line-height:1.25}.stnaam small{display:block;font-size:14px;margin-top:2px;color:var(--mut)}
+.stkop svg{width:22px;height:22px;fill:none;stroke:var(--mut);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.st.open svg{stroke:var(--mark);transform:rotate(180deg)}
+.st h2{margin-top:22px;font-size:21px;color:var(--mark)}
+.st ul{list-style:none;margin:4px 0 0;padding:0}.st li{display:flex;justify-content:space-between;gap:16px;padding:9px 0}.st li+li{border-top:1px solid var(--line)}.st li b{flex:none;font-weight:600;font-variant-numeric:tabular-nums}
+.st .go{margin-top:22px}.bron{margin:10px 0 22px;font-size:13px;text-align:center}
 /* Welkomstscherm. De tijden horen bij WELKOM_MS in welkom.js. */
 #welkom{position:fixed;inset:0;z-index:10;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;animation:welkom-weg .25s 1.75s ease-in both}
 #welkom svg{width:140px;margin-bottom:30px;overflow:visible;fill:var(--ink)}
