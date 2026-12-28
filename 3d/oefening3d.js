@@ -13,9 +13,17 @@ async function naamPlaatje() {
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 // De Train Club-ruimte: donkere vloer, muur met logo en naam. Bewust verder leeg.
-async function maakRuimte(scene, wz, [mx, my, mg]) {
-  const tex = mg ? await naamPlaatje() : null;
-  const muur = deel(new T.PlaneGeometry(40, 12), new T.MeshStandardMaterial({ color: '#2a2a2f', roughness: .95 }), 0, 6, wz), vloer = deel(new T.PlaneGeometry(40, 16), new T.MeshStandardMaterial({ color: '#1c1c20', roughness: 1 }), 0, 0, wz + 8);
+// Een zachte lichtvlek: licht in het midden, donker naar de randen. Op de muur en de vloer geeft dat diepte, en donkere toestellen steken er beter tegen af.
+function vlek(midden, rand, [u, v], [hx, hy]) {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), k = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  for (const [waar, sterk] of [[0, 1], [.2, .9], [.4, .64], [.6, .34], [.8, .1], [1, 0]]) k.addColorStop(waar, midden + Math.round(sterk * 255).toString(16).padStart(2, '0'));
+  g.fillStyle = rand; g.fillRect(0, 0, 256, 256); g.fillStyle = k; g.fillRect(0, 0, 256, 256);
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.repeat.set(hx, hy); t.offset.set(.5 - hx * u, .5 - hy * v); return t;
+}
+async function maakRuimte(scene, wz, [mx, my, mg], [cx, cz]) {
+  const tex = mg ? await naamPlaatje() : null, VLEK = 7;
+  const muur = deel(new T.PlaneGeometry(40, 12), new T.MeshStandardMaterial({ map: vlek('#525257', '#19191b', [(cx + 20) / 40, 1.25 / 12], [40 / VLEK, 12 / VLEK]), roughness: .95, dithering: true }), 0, 6, wz);
+  const vloer = deel(new T.PlaneGeometry(40, 16), new T.MeshStandardMaterial({ map: vlek('#38383b', '#0f0f10', [(cx + 20) / 40, (wz + 16 - cz) / 16], [40 / VLEK, 16 / VLEK]), roughness: 1, dithering: true }), 0, 0, wz + 8);
   vloer.rotation.x = -Math.PI / 2; muur.castShadow = vloer.castShadow = false;
   const wit = new T.MeshStandardMaterial({ color: '#f7f7f5', emissive: '#f7f7f5', emissiveIntensity: .28, roughness: .6 }), oranje = new T.MeshStandardMaterial({ color: '#ff5f00', emissive: '#ff4a00', emissiveIntensity: .12, roughness: .6 }), logo = new T.Group();
   for (const [rx, ry, b, h, m, d] of [[70, 164, 372, 48, wit, 20], [226, 170, 60, 238, wit, 19], [94, 124, 36, 128, oranje, 34], [140, 98, 44, 180, oranje, 34], [328, 98, 44, 180, oranje, 34], [382, 124, 36, 128, oranje, 34]]) logo.add(blok(b, h, d, 5, m, rx + b / 2 - 256, 253 - ry - h / 2, d / 2));
@@ -61,7 +69,7 @@ export async function toon3D(canvas, id, { stil = false, mini } = {}) {
   for (const x of o.logo !== undefined ? [o.logo] : [0, -.55, .55, -.3, .3]) { const ruim = Math.min(...pr.map(q => Math.hypot((q.x - x) * .8, Math.min(0, q.y - .5) ))) - (x ? .06 : 0) - (o.kolom && Math.sign(x) === o.kolom ? 1 : 0); if (ruim > best[0]) best = [ruim, x]; }
   const st = V(best[1] ?? 0, .72, .5).unproject(cam).sub(cam.position).normalize(), k = (wz - cam.position.z) / st.z, lp = cam.position.clone().addScaledVector(st, k), mg = k * Math.tan(15 * RAD) * .34;
   licht.position.set(doel.x + 1.4, 4.4, doel.z + 3); licht.target.position.set(doel.x, .7, doel.z); scene.add(licht, licht.target, rand);
-  await maakRuimte(scene, wz, [lp.x, lp.y, mini !== undefined ? 0 : mg]);
+  await maakRuimte(scene, wz, [lp.x, lp.y, mini !== undefined ? 0 : mg], [doel.x, doel.z]);
 
   const meet = () => { const b = canvas.clientWidth, h = canvas.clientHeight; if (!b || !h) return; r.setSize(b, h, false); cam.aspect = b / h; cam.updateProjectionMatrix(); };
   const teken = u => { const J = film.zet(u); plaats(); r.render(scene, cam); return J; };
