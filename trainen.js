@@ -35,8 +35,11 @@ function vorigeTekst(s, id) {
   return `${getal(s.kg)} kg × ${s.reps}`;
 }
 
-const nuOefening = () => G.bezig.items[G.bezig.nu];
-const nuSet = () => nuOefening().sets[G.bezig.set];
+// De set waar je mee bezig bent. In het overzicht aan het eind is dat de set die je daar aantikt (G.bezig.pas).
+// Zo weet de app na Verder trainen nog waar je was.
+const nuPlek = () => G.bezig.afronden && G.bezig.pas || G.bezig;
+const nuOefening = () => G.bezig.items[nuPlek().nu];
+const nuSet = () => nuOefening().sets[nuPlek().set];
 const eersteOpen = it => it.sets.findIndex(s => !s.klaar);
 const helemaalKlaar = it => it.sets.every(s => s.klaar);
 const moetNog = it => !it.over && !helemaalKlaar(it);
@@ -44,6 +47,11 @@ const moetNog = it => !it.over && !helemaalKlaar(it);
 function volgendeOefening() {
   const { items, nu } = G.bezig, i = items.findIndex((x, j) => j > nu && moetNog(x));
   return i >= 0 ? i : items.findIndex((x, j) => j !== nu && moetNog(x));
+}
+// De set die je hiervoor afvinkte, op volgorde van de training. Staat er niets voor, dan de laatste die wel klaar is.
+function vorigeGedaan() {
+  const t = G.bezig, L = t.items.flatMap((it, nu) => it.over ? [] : it.sets.flatMap((s, set) => s.klaar ? [{ nu, set }] : []));
+  return L.findLast(p => p.nu < t.nu || (p.nu === t.nu && p.set < t.set)) ?? (nuSet().klaar ? undefined : L.at(-1));
 }
 function naarOefening(i) { G.bezig.nu = i; G.bezig.set = Math.max(0, eersteOpen(nuOefening())); }
 
@@ -85,6 +93,17 @@ function startScherm() {
       || '<div class="pad"><p class="mut">Je hebt nog geen training. Maak er eerst een.</p><button class="go" data-tab="schemas">Naar mijn schema\'s</button>' + (accountsAan && !A.uid ? '<button class="alt" data-doe="aInlog">Inloggen of account maken</button>' : '') + '</div>'}</div>`;
 }
 
+// Eén set als vakje, met een pijltje erbij als hij klaar is.
+function setVak(x, i, id, toen, gekozen, doe = 'tSet', w = i) {
+  const g = x.klaar ? oordeel(x, toen[i]) : '';
+  return `<button data-doe="${doe}" data-w="${w}" class="${x.klaar ? 'klaar ' + g : ''} ${gekozen ? 'nu' : ''}" aria-label="Set ${i + 1}, ${setTekst(x, id)}${x.klaar ? ', klaar' + UITLEG[g] : ''}">${x.klaar ? '✓ ' : ''}set ${i + 1} ${TEKEN[g]}<b>${setTekst(x, id)}</b></button>`;
+}
+// Het gewicht of de herhalingen van de gekozen set, met een grote min en plus.
+function regelaar(veld) {
+  const kg = veld === 'kg', w = nuSet()[veld], naam = kg ? 'gewicht' : 'herhalingen';
+  return `<div class="stap ${kg ? 'zwaar' + (zwaarder() ? ' voorstel' : '') : ''}"><button data-doe="tStap" data-v="${veld}" data-d="-1" aria-label="Minder ${naam}">−</button><label>${kg ? `<span id="tkgnaam">${kgNaam()}</span>` : 'herhalingen'}<input id="t${veld}" inputmode="${kg ? 'decimal' : 'numeric'}" autocomplete="off" placeholder="–" value="${w === null ? '' : getal(w)}"></label><button data-doe="tStap" data-v="${veld}" data-d="1" aria-label="Meer ${naam}">+</button></div>`;
+}
+
 function setScherm() {
   const t = G.bezig, it = nuOefening(), o = G.oefeningen[it.oefening], s = nuSet(), toen = vorigeKeer(it.oefening), alles = helemaalKlaar(it);
   const vorige = toen[t.set] || toen.at(-1);
@@ -94,16 +113,16 @@ function setScherm() {
     : volgende >= 0 ? `<button class="go" data-doe="tOefening" data-w="${volgende}">Volgende: ${esc(G.oefeningen[t.items[volgende].oefening].naam)}</button>`
     : '<button class="go" data-doe="tStop">Training afronden</button>';
   const eersteKeer = o.eigen ? 'Eerste keer' : s.kg === null ? 'Eerste keer, vul je gewicht in' : 'Eerste keer, controleer je gewicht';
-  const regelaar = (veld, naam, w) => `<div class="stap ${veld === 'kg' ? 'zwaar' + (zwaarder() ? ' voorstel' : '') : ''}"><button data-doe="tStap" data-v="${veld}" data-d="-1" aria-label="Minder ${naam}">−</button><label>${veld === 'kg' ? `<span id="tkgnaam">${kgNaam()}</span>` : 'herhalingen'}<input id="t${veld}" inputmode="${veld === 'kg' ? 'decimal' : 'numeric'}" autocomplete="off" placeholder="–" value="${w === null ? '' : getal(w)}"></label><button data-doe="tStap" data-v="${veld}" data-d="1" aria-label="Meer ${naam}">+</button></div>`;
+  const terug = vorigeGedaan();
   return `<div class="top"><div class="rij"><span class="mut" id="waar">${esc(t.naam)}, ${t.nu + 1} van ${t.items.length}</span><span class="rust" id="rust" role="timer" aria-label="Rusttimer" hidden><i></i><b></b></span><span class="acties"><button class="link" data-doe="tMenu" aria-label="Meer keuzes" aria-expanded="${trainMenu === 'menu'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button><button class="link" data-doe="tStop">Stoppen</button></span></div>
     ${trainMenu === 'menu' ? menuBlok() : ''}<h1 class="oefening ${o.naam.length > 16 ? 'lang' : o.naam.length > 11 ? 'middel' : ''}">${esc(o.naam)}</h1><div class="rij onder8 vorige"><p class="mut">${vorige ? `Vorige keer: <b>${vorigeTekst(vorige, it.oefening)}</b>` : eersteKeer}</p>${groepKnop()}</div>
     <div class="balk">${t.items.map((x, i) => `<button data-doe="tOefening" data-w="${i}" aria-label="${esc(G.oefeningen[x.oefening].naam)}${x.over ? ', overgeslagen' : helemaalKlaar(x) ? ', klaar' : ''}" class="${i === t.nu ? 'nu' : x.over ? 'over' : helemaalKlaar(x) ? 'af' : ''}"><i></i></button>`).join('')}</div></div>
     ${it.over ? `<div class="pad"><p>Overgeslagen. Van deze oefening wordt niets opgeslagen.</p>
       ${volgende >= 0 ? `<button class="go" data-doe="tOefening" data-w="${volgende}">Volgende: ${esc(G.oefeningen[t.items[volgende].oefening].naam)}</button>` : '<button class="go" data-doe="tStop">Training afronden</button>'}
-      <button class="alt" data-doe="tToch">Toch doen</button></div>` : `<div class="pad log"><div class="sets">${it.sets.map((x, i) => { const g = x.klaar ? oordeel(x, toen[i]) : ''; return `<button data-doe="tSet" data-w="${i}" class="${x.klaar ? 'klaar ' + g : ''} ${i === t.set ? 'nu' : ''}" aria-label="Set ${i + 1}, ${setTekst(x, it.oefening)}${x.klaar ? ', klaar' + UITLEG[g] : ''}">${x.klaar ? '✓ ' : ''}set ${i + 1} ${TEKEN[g]}<b>${setTekst(x, it.oefening)}</b></button>`; }).join('')}</div>
+      <button class="alt" data-doe="tToch">Toch doen</button></div>` : `<div class="pad log"><div class="sets">${it.sets.map((x, i) => setVak(x, i, it.oefening, toen, i === t.set)).join('')}</div>
       <div class="rij mut doel"><span>Doel: ${it.doel.sets} × ${reps(it.doel.reps)}</span><span><button class="link" data-doe="tMin" ${it.sets.length < 2 ? 'disabled' : ''} aria-label="Set ${t.set + 1} verwijderen">${zekerSet === t.set ? 'Zeker?' : '− set ' + (t.set + 1)}</button><button class="link" data-doe="tPlus" ${it.sets.length > 11 ? 'disabled' : ''} aria-label="Set toevoegen">+ set</button></span></div>
-      ${regelaar('kg', 'gewicht', s.kg)}${regelaar('reps', 'herhalingen', s.reps)}
-      ${hoofdknop}${s.klaar ? `<button class="alt" data-doe="tOngedaan">Set ${t.set + 1} niet gedaan</button>` : ''}${alles ? '' : overslaKnop()}${!s.klaar && volgende >= 0 ? `<p class="mut hierna">Hierna: ${esc(G.oefeningen[t.items[volgende].oefening].naam)}</p>` : ''}</div>`}${trainMenu === 'groep' && groepNu() ? groepBlad() : ''}`;
+      ${regelaar('kg')}${regelaar('reps')}
+      ${terug ? `<div class="metterug"><button class="alt" data-doe="tVorige" aria-label="Terug naar set ${terug.set + 1} van ${esc(G.oefeningen[t.items[terug.nu].oefening].naam)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Terug</button>${hoofdknop}</div>` : hoofdknop}${s.klaar ? `<button class="alt" data-doe="tOngedaan">Set ${t.set + 1} niet gedaan</button>` : ''}${alles ? '' : overslaKnop()}${!s.klaar && volgende >= 0 ? `<p class="mut hierna">Hierna: ${esc(G.oefeningen[t.items[volgende].oefening].naam)}</p>` : ''}</div>`}${trainMenu === 'groep' && groepNu() ? groepBlad() : ''}`;
 }
 
 // Voorstel om zwaarder te gaan. Haalde je de vorige keer in alle sets je herhalingen, dan noemt de app de volgende stap uit je gewichtenreeks.
@@ -135,13 +154,18 @@ function kiesTrainScherm() {
     <div class="pad"><input class="veld" id="zoek" aria-label="Zoek een oefening" placeholder="Zoek of typ een nieuwe naam" value="${esc(scherm.zoek)}" autocomplete="off"><div id="lijst">${kiesTrainLijst()}</div></div>`;
 }
 
-const gedaan = t => t.items.filter(it => !it.over).map(it => ({ oefening: it.oefening, sets: it.sets.map((s, i) => ({ ...s, i })).filter(s => s.klaar) })).filter(x => x.sets.length);
+const gedaan = t => t.items.map((it, nu) => ({ nu, over: it.over, oefening: it.oefening, sets: it.sets.map((s, i) => ({ ...s, i })).filter(s => s.klaar) })).filter(x => !x.over && x.sets.length);
 const minuten = t => Math.max(1, Math.round(((t.laatst || t.start) - t.start) / 6e4));
 
+// De set die je in het overzicht aantikte, met de knoppen om hem aan te passen.
+const pasBlok = () => `<div class="pas">${regelaar('kg')}${regelaar('reps')}<button class="alt licht" data-doe="tPasKlaar">Klaar met aanpassen</button><button class="link" data-doe="tOngedaan">Set ${G.bezig.pas.set + 1} toch niet gedaan</button></div>`;
 function afrondScherm() {
   const t = G.bezig, lijst = gedaan(t), n = lijst.reduce((a, x) => a + x.sets.length, 0), over = t.items.filter(x => x.over);
   return `<div class="top"><h1>${esc(t.naam)} afronden?</h1><p class="mut onder8">${n ? `${sets(n)} gedaan in ${minuten(t)} ${minuten(t) === 1 ? 'minuut' : 'minuten'}.` : 'Je hebt nog geen set afgevinkt.'}</p></div>
-    <div class="pad">${lijst.map(x => { const toen = vorigeKeer(x.oefening); return `<div class="item"><h2>${esc(G.oefeningen[x.oefening].naam)}</h2><p class="mut">${x.sets.map(s => { const g = oordeel(s, toen[s.i]); return `<span class="uitslag ${g}">${setTekst(s, x.oefening)} ${TEKEN[g]}</span>`; }).join(', ')}</p></div>`; }).join('')}
+    <div class="pad">${n ? '<p class="mut">Klopt er iets niet? Tik op de set en pas hem aan.</p>' : ''}${lijst.map(x => {
+      const toen = vorigeKeer(x.oefening), open = t.pas?.nu === x.nu;
+      return `<div class="item"><h2>${esc(G.oefeningen[x.oefening].naam)}</h2><div class="sets">${x.sets.map(s => setVak(s, s.i, x.oefening, toen, open && t.pas.set === s.i, 'tPas', `${x.nu}.${s.i}`)).join('')}</div>${open ? pasBlok() : ''}</div>`;
+    }).join('')}
       ${over.length ? `<p class="mut">Overgeslagen: ${over.map(x => esc(G.oefeningen[x.oefening].naam)).join(', ')}.</p>` : ''}
       ${n ? '<button class="go" data-doe="tBewaar">Opslaan</button>' : ''}<button class="alt" data-doe="tKies">Oefening toevoegen</button><button class="alt" data-doe="tTerug">Verder trainen</button>
       <button class="alt" data-doe="tWeg">${zekerWeg ? 'Zeker weten? Tik nog een keer' : 'Weggooien zonder opslaan'}</button></div>`;
@@ -158,10 +182,10 @@ function pasMaten() {
 
 const trainScherm = () => !G.bezig ? startScherm() : trainMenu === 'kies' ? kiesTrainScherm() : trainMenu === 'reeks' ? reeksScherm() : G.bezig.afronden ? afrondScherm() : setScherm();
 
-// Een nieuw gewicht geldt ook voor de volgende sets die op hetzelfde gewicht stonden.
+// Een nieuw gewicht geldt ook voor de volgende sets die op hetzelfde gewicht stonden. Zo verbeter je een tikfout in één keer.
 function zoekVolgers() {
   const s = nuSet();
-  volgers = s.klaar ? [] : nuOefening().sets.filter((x, i) => i > G.bezig.set && !x.klaar && x.kg === s.kg);
+  volgers = nuOefening().sets.filter((x, i) => i > nuPlek().set && !x.klaar && x.kg === s.kg);
 }
 function zetGewicht(kg) { nuSet().kg = kg; volgers.forEach(x => x.kg = kg); }
 
@@ -211,8 +235,20 @@ Object.assign(DOE, {
       if (!instel.rustGemeld) { instel.rustGemeld = true; bewaarInstel(); toast('De rusttimer loopt. Aanpassen of uitzetten kan via de drie puntjes.'); }
     } else delete G.bezig.rust;
   },
+  tVorige() { const p = vorigeGedaan(); if (p) Object.assign(G.bezig, p); },
+  // In het overzicht: een set aantikken om hem aan te passen. Nog een keer tikken sluit hem weer.
+  tPas(b) {
+    const [nu, set] = b.dataset.w.split('.').map(Number), p = G.bezig.pas;
+    if (p?.nu === nu && p.set === set) { delete G.bezig.pas; return; }
+    G.bezig.pas = { nu, set };
+    bewaarGegevens();
+    teken();
+    $('.pas').scrollIntoView({ block: 'nearest' });
+    return false;
+  },
+  tPasKlaar() { delete G.bezig.pas; },
   tVerder() { G.bezig.set = eersteOpen(nuOefening()); },
-  tOngedaan() { nuSet().klaar = false; delete G.bezig.rust; },
+  tOngedaan() { nuSet().klaar = false; delete G.bezig.rust; delete G.bezig.pas; },
   rMin() { zetRust(-15); },
   rPlus() { zetRust(15); },
   tPlus() {
@@ -228,8 +264,8 @@ Object.assign(DOE, {
     G.bezig.set = open >= 0 ? open : L.length - 1;
     zekerSet = null;
   },
-  tStop() { G.bezig.afronden = true; zekerWeg = false; },
-  tTerug() { G.bezig.afronden = false; },
+  tStop() { G.bezig.afronden = true; delete G.bezig.pas; zekerWeg = false; },
+  tTerug() { G.bezig.afronden = false; delete G.bezig.pas; },
   tWeg() { if (!zekerWeg) { zekerWeg = true; return; } G.bezig = null; zekerWeg = false; },
   tBewaar() {
     if (slaatOp) return false;
@@ -330,17 +366,30 @@ document.addEventListener('focusin', e => {
   zoekVolgers();
 });
 
+// Laat je het vak van een set die klaar is leeg achter, dan komt het oude getal terug.
+document.addEventListener('focusout', e => {
+  const veld = { tkg: 'kg', treps: 'reps' }[e.target.id];
+  if (veld && G.bezig && nuSet()?.klaar) e.target.value = getal(nuSet()[veld]);
+});
+
 function trainInvoer(e) {
   const t = e.target;
   if (t.id !== 'tkg' && t.id !== 'treps') return;
-  const n = leesGetal(t.value);
+  const n = leesGetal(t.value), s = nuSet();
+  // Een set die klaar is, houdt zijn oude getal zolang het vak leeg is of niet klopt. Anders sla je een lege set op.
+  if (s.klaar && !(t.id === 'tkg' ? n !== undefined : n >= 1)) return;
   if (t.id === 'tkg') {
     zetGewicht(n === undefined ? null : Math.round(n * 100) / 100);
     // Typ je zelf een ander gewicht, dan verdwijnt het voorstel.
     $('#tkgnaam').innerHTML = kgNaam();
     t.closest('.stap').classList.toggle('voorstel', !!zwaarder());
-  } else nuSet().reps = n >= 1 ? Math.min(200, Math.round(n)) : null;
-  document.querySelectorAll('.sets b').forEach((b, i) => b.textContent = setTekst(nuOefening().sets[i], nuOefening().oefening));
+  } else s.reps = n >= 1 ? Math.min(200, Math.round(n)) : null;
+  // Werkt de vakjes van deze oefening bij, ook het pijltje.
+  const it = nuOefening(), toen = vorigeKeer(it.oefening);
+  for (const b of (t.closest('.item') || $('#main')).querySelectorAll('.sets button')) {
+    const i = +b.dataset.w.split('.').at(-1);
+    b.outerHTML = setVak(it.sets[i], i, it.oefening, toen, i === nuPlek().set, b.dataset.doe, b.dataset.w);
+  }
   pasMaten();
   bewaarGegevens();
 }
