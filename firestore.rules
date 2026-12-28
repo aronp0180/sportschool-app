@@ -1,9 +1,22 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Iedereen kan alleen bij de eigen trainingen en schema's.
-    match /gebruikers/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+    // Iedereen kan alleen bij de eigen trainingen en schema's. Die staan in de map gegevens. Verder kan er onder gebruikers niets.
+    // Een document is de basis (schema's, oefeningen, naam) of één training. Er staat alleen de tekst in (json),
+    // of het teken dat de training is verwijderd (weg), met de tijd van de database erbij (gewijzigd).
+    // De grenzen zijn ruim. Een training van 40 oefeningen met elk 10 sets is 9.000 tekens.
+    // Een account met 100 schema's, 300 eigen oefeningen en tien jaar lichaamsgewicht is 190.000 tekens.
+    match /gebruikers/{uid}/gegevens/{doc} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && doc.size() <= 100
+        && request.resource.data.gewijzigd == request.time
+        && ((request.resource.data.keys().hasOnly(['json', 'gewijzigd'])
+              && request.resource.data.json is string
+              && request.resource.data.json.size() <= (doc == 'basis' ? 400000 : 30000))
+          || (doc != 'basis'
+              && request.resource.data.keys().hasOnly(['weg', 'gewijzigd'])
+              && request.resource.data.weg == true));
     }
 
     // Een groep vind je alleen met de code. Een lijst van groepen opvragen kan niet.
