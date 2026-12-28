@@ -228,5 +228,15 @@ nav[hidden]{display:none}
 .deelknop[aria-checked=true] i{background:var(--mark)}.deelknop[aria-checked=true] i::after{transform:translateX(20px)}
 @media(prefers-reduced-motion:reduce){.deelknop i::after{transition:none}}
 .item .klein:disabled{opacity:.5}
+/* Schema's weghalen: veeg een rij naar links en de rode knop Verwijder schuift van rechts in beeld. De naam van het schema blijft staan. */
+.rij.kop h2{flex:1}
+.veeg{position:relative;overflow:hidden;overflow:clip;margin:0 -24px;padding:0 24px;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.veeg .klein{min-width:115px}
+.veegweg{position:absolute;top:0;right:0;bottom:0;width:148px;border-radius:0;background:#ff2f55;color:var(--on);font-weight:600;transform:translateX(100%);transition:transform .2s ease-out}
+.veeg.open>.veegweg{transform:none}.veeg.sleept>.veegweg{transition:none}
+.veegweg:active{background:#d92548}
+.veeg.dicht{opacity:0;margin-bottom:-12px;transition:height .2s ease-out,margin .2s ease-out,opacity .2s ease-out}
+.alt.rood{color:#ff2f55;box-shadow:inset 0 0 0 1px #ff2f55}
+@media(prefers-reduced-motion:reduce){.veegweg,.veeg.dicht{transition:none}}
 .groepen{display:flex;flex-wrap:wrap;gap:8px}.groepen button{min-width:48px;padding:6px 18px;border-radius:24px;background:var(--soft);color:var(--mut);font-weight:500;overflow-wrap:anywhere}.groepen button[aria-pressed=true]{background:var(--ink);color:var(--on)}
 .blad .groepen{margin:12px 0 18px}.blad .groepen button:not([aria-pressed=true]){background:#000}

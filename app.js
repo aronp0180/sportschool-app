@@ -35,6 +35,7 @@ function tekenScherm() {
   vorigScherm = nu;
   tekenGrafiek();
   pasMaten();
+  koppelVeeg();
 }
 // Kan een scherm door een fout niet getekend worden, dan blijft de app bruikbaar: je kunt naar een ander scherm, vernieuwen en een kopie bewaren.
 function teken() {
@@ -107,6 +108,9 @@ document.addEventListener('click', e => {
   if (b.dataset.doe !== 'tOver') zekerOver = false;
   if (b.dataset.doe !== 'tMin') zekerSet = null;
   if (b.dataset.doe !== 'dVerwijder') zekerVerwijder = null;
+  if (b.dataset.doe !== 'sWeg') zekerSchema = null;
+  if (b.dataset.doe !== 'sVeegWeg') veegOpen = null;
+  if (b.dataset.doe !== 'sWeg' && b.dataset.doe !== 'sOpruimen') opruimen = false;
   if (b.dataset.doe !== 'aUit') zekerUit = false;
   if (b.dataset.doe !== 'aLeeg') zekerLeeg = false;
   if (b.dataset.doe !== 'gVerlaat') zekerVerlaat = false;
