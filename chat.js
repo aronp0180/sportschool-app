@@ -8,7 +8,7 @@ let chat = nieuwChat();
 const CHATVRAGEN = [
   { id: 'Doel', vraag: 'Wat is je doel?', keuzes: ['Spieren opbouwen', 'Sterker worden', 'Afvallen', 'Fitter worden'] },
   { id: 'Ervaring', vraag: 'Hoe lang train je al?', keuzes: ['Net begonnen', 'Tot 1 jaar', '1 tot 3 jaar', 'Langer dan 3 jaar'] },
-  { id: 'Dagen per week', vraag: 'Hoeveel dagen per week?', keuzes: ['1', '2', '3', '4', '5', '6'], kort: true, toon: a => /^\d$/.test(a) ? `${a}x per week` : a },
+  { id: 'Dagen per week', vraag: 'Hoeveel dagen per week?', keuzes: ['1', '2', '3', '4', '5', '6', 'Wisselt per week'], kort: true, hulp: 'Bijv. 2 tot 4', toon: a => /^\d$/.test(a) ? `${a}x per week` : a },
   { id: 'Verdeling', vraag: 'Welke indeling?', als: a => a['Dagen per week'] !== '1', keuzes: a => ['Full body', 'Boven en onder', ...(a['Dagen per week'] === '2' ? [] : ['Push, pull, benen', 'Borst/triceps, rug/biceps, benen/schouders'])], eigen: 'Eigen indeling typen', hulp: 'Bijv. borst, rug, benen' },
   { id: 'Wensen', vraag: 'Nog wensen?', keuzes: [], over: 'Maak schema', hulp: 'Bijv. 8 oefeningen, geen squat' }
 ];
@@ -73,12 +73,20 @@ function mijnTrainingen() {
   if (!eind) return '';
   const lijst = alles.filter(t => dagen(t.datum, eind) < 84), maand = lijst.filter(t => dagen(t.datum, eind) < 28), nu = dagSleutel(new Date());
   const weken = l => Math.max(1, Math.ceil((dagen(l[0].datum, eind) + 1) / 7)), geleden = d => { const n = Math.max(0, dagen(d, nu)); return n > 13 ? `${Math.round(n / 7)} weken geleden` : n > 1 ? `${n} dagen geleden` : n ? 'gisteren' : 'vandaag'; };
+  // Hoe vaak je per week traint, zonder de weken dat je er niet was en zonder uitschieters.
+  const perWeek = l => {
+    const n = Array(weken(l)).fill(0);
+    for (const t of l) n[Math.floor(dagen(t.datum, eind) / 7)]++;
+    if (n.length > 2) n.pop();   // De eerste week is vaak niet compleet.
+    const s = n.filter(Boolean).sort((a, b) => a - b), k = s.length > 5 ? 1 : 0, laag = s[k], hoog = s[s.length - 1 - k];
+    return laag === hoog ? `meestal ${laag} per week` : `wisselt van ${laag} tot ${hoog} per week`;
+  };
   const tel = l => { const m = new Map(); for (const [k, n] of l) m.set(k, (m.get(k) || 0) + n); return [...m].sort((a, b) => b[1] - a[1]); };
   const minuten = lijst.map(t => t.minuten).filter(n => n > 0).sort((a, b) => a - b);
   const namen = tel(lijst.map(t => [t.naam, 1])).slice(0, 8), groepen = tel(maand.flatMap(t => t.oefeningen.map(o => [G.oefeningen[o.oefening].groep, o.sets.length])));
   const vaakst = tel(lijst.flatMap(t => [...new Set(t.oefeningen.map(o => o.oefening))].map(id => [id, 1]))).slice(0, 30);
   return [
-    `${lijst.length} in ${weken(lijst)} weken, dus ${getal(Math.round(lijst.length / weken(lijst) * 2) / 2)} per week, laatste ${geleden(eind)}${minuten.length ? `, meestal ${minuten[minuten.length >> 1]} minuten` : ''}`,
+    `${lijst.length} in ${weken(lijst)} weken, ${perWeek(lijst)}, laatste ${geleden(eind)}${minuten.length ? `, meestal ${minuten[minuten.length >> 1]} minuten` : ''}`,
     `Gedaan: ${namen.map(([n, x]) => `${n} ${x}x`).join(', ')}`,
     `Sets per week per spiergroep: ${groepen.map(([g, n]) => `${g} ${Math.round(n / weken(maand))}`).join(', ')}`,
     ...vaakst.map(([id, x]) => {
