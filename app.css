@@ -151,9 +151,12 @@ h1{font-size:46px;line-height:1.1}h2{font-size:25px;line-height:1.15}
 .stdag{text-align:center;font-size:12px;line-height:1.2;color:var(--mut)}.stdag b{display:block;font-family:var(--sport);font-weight:400;font-size:34px;line-height:1.1;color:var(--mark)}
 .stnaam b{display:block;font-weight:600;font-size:18px;line-height:1.25}.stnaam small{display:block;font-size:14px;margin-top:2px;color:var(--mut)}
 .stkop svg{width:22px;height:22px;fill:none;stroke:var(--mut);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.st.open svg{stroke:var(--mark);transform:rotate(180deg)}
-.st h2{margin-top:22px;font-size:21px;color:var(--mark)}
+.st h2{font-size:21px;color:var(--mark)}.stdeel{margin-top:14px}.stdeel .link{flex:none;color:var(--ink)}.stdeel .link:disabled{color:var(--mut)}.stheb{color:var(--mark)}
+.stgroep{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.stgroep button{padding:0;font-size:14px;font-weight:500;color:var(--mut);box-shadow:inset 0 0 0 1px var(--line);border-radius:22px}.stgroep button[aria-pressed=true]{color:var(--mark);box-shadow:inset 0 0 0 1.5px var(--mark)}
 .st ul{list-style:none;margin:4px 0 0;padding:0}.st li{display:flex;justify-content:space-between;gap:16px;padding:9px 0}.st li+li{border-top:1px solid var(--line)}.st li b{flex:none;font-weight:600;font-variant-numeric:tabular-nums}
 .st .go{margin-top:22px}.bron{margin:10px 0 22px;font-size:13px;text-align:center}
+/* Op een smal scherm krijgt elke knop de breedte van zijn woord, met kleinere letters. */
+.keus.stsoort{grid-template-columns:auto auto auto auto}@media(max-width:370px){.keus.stsoort button{font-size:14px}.stgroep{gap:6px;grid-template-columns:auto auto auto auto}.stgroep button{font-size:13px}}
 /* Welkomstscherm. De tijden horen bij WELKOM_MS in welkom.js. */
 #welkom{position:fixed;inset:0;z-index:10;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;animation:welkom-weg .25s 1.75s ease-in both}
 #welkom svg{width:140px;margin-bottom:30px;overflow:visible;fill:var(--ink)}
