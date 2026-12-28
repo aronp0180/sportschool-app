@@ -108,7 +108,19 @@ function voegSamen(oud, hier, daar) {
   // Een groep die ergens is verlaten, komt niet terug. Schreef een oudere versie "daar", dan kent die niet al je groepen.
   const had = groepenVan(oud), mijn = groepenVan(hier), hun = groepenVan(daar), bij = (lijst, g) => lijst.some(x => x.id === g.id);
   const groepen = [...mijn.filter(g => bij(hun, g) || !bij(had, g) || !daar.groepen), ...hun.filter(g => !bij(mijn, g) && !bij(had, g))];
-  return { oefeningen, schemas, gewicht: los('gewicht') || [], naam: los('naam'), groepen, algemeen: los('algemeen') };
+  // Lichaamsgewicht gaat per dag, zoals de schema's per stuk: wat op één plek veranderde telt, en wat ergens is weggehaald komt niet terug.
+  const perDag = g => new Map((g?.gewicht || []).map(w => [w.datum, w])), wOud = perDag(oud), wHier = perDag(hier), wDaar = perDag(daar), gewicht = [];
+  for (const [dag, d] of wDaar) {
+    const h = wHier.get(dag), o = wOud.get(dag);
+    if (h) gewicht.push(kies(o, h, d));
+    else if (!o || tekstVan(o) !== tekstVan(d)) gewicht.push(d);
+  }
+  for (const [dag, h] of wHier) {
+    const o = wOud.get(dag);
+    if (!wDaar.has(dag) && (!o || tekstVan(o) !== tekstVan(h))) gewicht.push(h);
+  }
+  gewicht.sort((a, b) => a.datum < b.datum ? -1 : 1);
+  return { oefeningen, schemas, gewicht, naam: los('naam'), groepen, algemeen: los('algemeen') };
 }
 
 // Controleert gegevens die van buiten komen, voordat de app ze gebruikt.
@@ -116,7 +128,7 @@ const goedId = id => /^[\w-]{1,40}$/.test(id), goedGetal = n => typeof n === 'nu
 const goedeTraining = t => goedId(t?.id) && typeof t.naam === 'string' && /^\d{4}-\d\d-\d\d$/.test(t.datum) && Array.isArray(t.oefeningen)
   && t.oefeningen.every(o => goedId(o.oefening) && Array.isArray(o.sets) && o.sets.length && o.sets.every(s => goedGetal(s.kg) && goedGetal(s.reps)));
 const goedeBasis = b => b?.versie === 1 && !!b.oefeningen && Object.entries(b.oefeningen).every(([id, o]) => goedId(id) && typeof o?.naam === 'string' && goedGetal(o.stap))
-  && Array.isArray(b.gewicht) && Array.isArray(b.schemas) && b.schemas.every(s => goedId(s.id) && typeof s.naam === 'string' && Array.isArray(s.items) && s.items.every(i => goedId(i.oefening) && goedGetal(i.sets) && goedGetal(i.reps)));
+  && Array.isArray(b.gewicht) && b.gewicht.every(w => /^\d{4}-\d\d-\d\d$/.test(w?.datum) && goedGetal(w.kg)) && Array.isArray(b.schemas) && b.schemas.every(s => goedId(s.id) && typeof s.naam === 'string' && Array.isArray(s.items) && s.items.every(i => goedId(i.oefening) && goedGetal(i.sets) && goedGetal(i.reps)));
 const lees = t => { try { return JSON.parse(t); } catch {} };
 
 // Zorgt dat elke training en elk schema een bekende oefening heeft, en dat de trainingen op volgorde staan.
@@ -309,7 +321,7 @@ function kopieTekst() {
 }
 // Opnieuw beginnen staat alleen in beeld als er iets te wissen valt. De uitleg en de bevestiging staan op een eigen scherm.
 function leegBlok() {
-  return G.trainingen.length || G.schemas.length ? `<h2>Opnieuw beginnen</h2><p class="mut">Wist al je trainingen en al je schema's.${A.uid ? ' Je account blijft bestaan.' : ''}</p>
+  return G.trainingen.length || G.schemas.length || G.gewicht.length ? `<h2>Opnieuw beginnen</h2><p class="mut">Wist al je trainingen${G.gewicht.length ? ", al je schema's en je lichaamsgewicht" : " en al je schema's"}.${A.uid ? ' Je account blijft bestaan.' : ''}</p>
     <button class="alt" data-doe="leegOpen">Alles leeghalen</button>` : '';
 }
 
@@ -325,9 +337,9 @@ function accountPagina() {
       ${A.uid ? '<button class="alt ruim" data-doe="aWeg">Account verwijderen</button>' : ''}</div>`;
 }
 
-const PRIVACY = `<div class="uitleg mut"><p>De app bewaart je e-mailadres, je naam en je trainingen. Dat is nodig om je account te laten werken. Er zijn geen advertenties en je gegevens worden niet verkocht.</p>
+const PRIVACY = `<div class="uitleg mut"><p>De app bewaart je e-mailadres, je naam, je trainingen en, als je dat bijhoudt, je lichaamsgewicht. Dat is nodig om je account te laten werken. Er zijn geen advertenties en je gegevens worden niet verkocht.</p>
   <p>Alles staat bij Firebase, een dienst van Google. Andere gebruikers kunnen er niet bij. De maker van de app kan er als beheerder technisch wel bij.</p>
-  <p>Word je lid van een groep, dan ziet die groep je naam, je totalen per week en per oefening je record en je laatste keer. Elke groep ziet ook je schema's: de naam, de oefeningen, de sets en de herhalingen, zonder gewichten. Dat kun je per schema uitzetten. Van de groep Iedereen kan iedereen met een account lid worden, dus ook mensen die je niet kent. Je kunt een groep altijd verlaten.</p>
+  <p>Word je lid van een groep, dan ziet die groep je naam, je totalen per week en per oefening je record en je laatste keer. Elke groep ziet ook je schema's: de naam, de oefeningen, de sets en de herhalingen, zonder gewichten. Dat kun je per schema uitzetten. Je lichaamsgewicht ziet een groep niet. Van de groep Iedereen kan iedereen met een account lid worden, dus ook mensen die je niet kent. Je kunt een groep altijd verlaten.</p>
   <p>Bij Account kun je een kopie van je gegevens bewaren en je account met alles erin verwijderen.</p></div>`;
 
 const googleKnop = (doe, t) => `<button class="google" type="button" data-doe="${doe}" ${accBezig ? 'disabled' : ''}><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>${accBezig ? 'Even geduld...' : t}</button>`;
@@ -343,7 +355,7 @@ function accountScherm() {
   if (accScherm === 'leeg') {
     if (G.bezig) return `${kop('Opnieuw beginnen', 'Alles leeghalen')}<div class="pad"><p>Je bent nog aan het trainen. Rond je training eerst af of gooi hem weg. Daarna kun je alles leeghalen.</p></div>`;
     return `${kop('Opnieuw beginnen', 'Alles leeghalen')}<form class="pad" id="leegform" novalidate>
-      <p>Je wist al je trainingen (${G.trainingen.length}) en al je schema's (${G.schemas.length})${A.uid ? ', op dit apparaat en in je account' : ''}. Dit kun je niet terugdraaien.</p>
+      <p>Je wist al je trainingen (${G.trainingen.length})${G.gewicht.length ? `, al je schema's (${G.schemas.length}) en je lichaamsgewicht (${G.gewicht.length} ${G.gewicht.length === 1 ? 'meting' : 'metingen'})` : ` en al je schema's (${G.schemas.length})`}${A.uid ? ', op dit apparaat en in je account' : ''}. Dit kun je niet terugdraaien.</p>
       <p class="mut">${A.uid ? 'Je account, je naam en je groepen blijven.' : 'Je naam blijft.'} De oefeningen die je zelf hebt toegevoegd blijven ook in de lijst staan.${A.uid && mijnGroepen().length ? ' In je groepen begin je weer op nul.' : ''}</p>
       <p class="mut">Wil je je trainingen later nog kunnen terugzien? Bewaar dan eerst een kopie.</p>
       <button class="alt" type="button" data-doe="kBewaar">Kopie bewaren</button>
@@ -483,7 +495,7 @@ async function accountVerstuur() {
   teken();
 }
 
-// Opnieuw beginnen: wist alle trainingen en alle schema's, ook in je account. Je account, je naam, je groepen en je oefeningen blijven.
+// Opnieuw beginnen: wist alle trainingen, alle schema's en je lichaamsgewicht, ook in je account. Je account, je naam, je groepen en je oefeningen blijven.
 // Elke training gaat via verwijderTrainingen. Zo geldt hij ook online als gewist en komt hij niet terug.
 function leegAlles() {
   if (G.bezig) return;

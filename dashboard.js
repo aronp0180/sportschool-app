@@ -1,5 +1,6 @@
-// Scherm "Dashboard": trainingen per week, grafiek, records en geschiedenis.
+// Scherm "Dashboard": trainingen per week, grafiek, lichaamsgewicht, records en geschiedenis.
 let gekozen = null, wijze = 'kg', toonTabel = false, toonAantal = 10, openTraining = null, zekerVerwijder = null;
+let weegOpen = false, weegTekst = '', toonWegingen = false, weegAantal = 30, zekerWeging = null;
 
 // Eén vaste opmaak voor datums en voor sorteren op naam. Die elke keer opnieuw laten maken is veel trager.
 const DAG_KORT = new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'short', timeZone: 'UTC' }), DAG_JAAR = new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -118,14 +119,53 @@ function geschiedenisBlok() {
   }).join('')}</div>${lijst.length > toonAantal ? '<button class="alt" data-doe="dMeer">Toon meer</button>' : ''}</div>`;
 }
 
+// Lichaamsgewicht bijhouden is een keuze. Wie het niet gebruikt, ziet alleen onderaan het dashboard een knop.
+// G.gewicht is een lijst met per dag één meting, { datum, kg }, op volgorde van datum. Hij gaat mee naar je account. Een groep ziet hem niet.
+const houdtGewichtBij = () => G.gewicht.length > 0 || weegOpen;
+function gewichtBlok() {
+  const L = G.gewicht;
+  if (!houdtGewichtBij()) return '<div class="pad"><h2>Lichaamsgewicht</h2><p class="mut">Je kunt hier ook je eigen gewicht bijhouden. Je ziet het dan in een grafiek. Alleen jij ziet het.</p><button class="alt" data-doe="wOpen">Lichaamsgewicht bijhouden</button></div>';
+  const eerste = L[0], laatste = L.at(-1), verschil = laatste ? Math.round((laatste.kg - eerste.kg) * 10) / 10 : 0, alVandaag = laatste?.datum === dagSleutel(new Date());
+  return `<div class="pad"><h2>Lichaamsgewicht</h2>
+    ${laatste ? `<div><p class="groot">${getal(laatste.kg)} kg</p><p class="mut">Op ${kort(laatste.datum)}${L.length > 1 ? `, ${verschil ? `${verschil > 0 ? '+' : '−'}${getal(Math.abs(verschil))} kg` : 'gelijk'} sinds ${kort(eerste.datum)}` : ''}</p></div>` : ''}
+    <form id="weegform" novalidate><label class="mut" for="wkg">${alVandaag ? 'Vandaag opnieuw gewogen? (kg)' : 'Je gewicht vandaag (kg)'}</label>
+      <div class="weeg"><input class="veld" id="wkg" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="${esc(weegTekst)}" placeholder="${laatste ? getal(laatste.kg) : 'bijvoorbeeld 82,4'}"><button class="alt klein" type="submit">Opslaan</button></div></form>
+    ${L.length > 1 ? `<div class="grafiek"><svg id="weeggrafiek" role="img" aria-label="Verloop van je lichaamsgewicht, van ${getal(eerste.kg)} kg naar ${getal(laatste.kg)} kg"></svg><div id="weegtip" hidden></div></div>` : L.length ? '<p class="mut">De grafiek verschijnt na je tweede meting.</p>' : ''}
+    ${L.length ? `<button class="link links" data-doe="wLijst" aria-expanded="${toonWegingen}">${toonWegingen ? 'Verberg metingen' : 'Toon metingen'}</button>
+      ${toonWegingen ? `<div>${[...L].reverse().slice(0, weegAantal).map(w => `<div class="item rij meting"><span>${kort(w.datum)}</span><b class="waarde">${getal(w.kg)} kg</b><button class="link" data-doe="wWeg" data-w="${esc(w.datum)}" aria-label="${zekerWeging === w.datum ? 'Zeker weten? Tik nog een keer om de meting' : 'Meting'} van ${kort(w.datum)} ${zekerWeging === w.datum ? 'te verwijderen' : 'verwijderen'}">${zekerWeging === w.datum ? 'Zeker?' : 'Verwijder'}</button></div>`).join('')}</div>
+        ${L.length > weegAantal ? '<button class="alt" data-doe="wMeer">Toon meer</button>' : ''}` : ''}` : ''}</div>`;
+}
+// Bewaart het gewicht van vandaag. Een tweede keer op dezelfde dag vervangt de eerste.
+function bewaarWeging() {
+  const veld = $('#wkg'), n = leesGetal(veld.value);
+  if (!(n >= 20 && n <= 400)) { toast('Vul je gewicht in kilo in, bijvoorbeeld 82,4'); veld.focus(); return; }
+  const datum = dagSleutel(new Date());
+  G.gewicht = [...G.gewicht.filter(w => w.datum !== datum), { datum, kg: Math.round(n * 10) / 10 }].sort((a, b) => a.datum < b.datum ? -1 : 1);
+  weegOpen = false;
+  weegTekst = '';
+  veld.blur();
+  bewaarGegevens();
+  toast('Gewicht opgeslagen');
+  teken();
+}
+document.addEventListener('submit', e => { if (e.target.id === 'weegform') { e.preventDefault(); bewaarWeging(); } });
+// Wat je typt blijft staan als het scherm tussendoor opnieuw getekend wordt.
+document.addEventListener('input', e => { if (e.target.id === 'wkg') weegTekst = e.target.value; });
+
+// Houd je je lichaamsgewicht bij, dan staat het bij je vooruitgang. Anders staat de knop helemaal onderaan.
 function dashboardScherm() {
-  return `${weekBlok()}${opslagFout ? '<p class="pad" role="alert">Opslaan lukt niet op dit apparaat.</p>' : ''}${grafiekBlok()}${recordBlok()}${geschiedenisBlok()}`;
+  return `${weekBlok()}${opslagFout ? '<p class="pad" role="alert">Opslaan lukt niet op dit apparaat.</p>' : ''}${grafiekBlok()}${houdtGewichtBij() ? gewichtBlok() : ''}${recordBlok()}${geschiedenisBlok()}${houdtGewichtBij() ? '' : gewichtBlok()}`;
 }
 
+// Tekent de grafiek van de gekozen oefening en, als je dat bijhoudt, die van je lichaamsgewicht.
 function tekenGrafiek() {
-  const v = $('#grafiek');
-  if (!v || !v.clientWidth) return;
-  const { punten: P, soort } = grafiekData(), w = v.clientWidth, h = v.clientHeight;
+  if ($('#grafiek')) { const { punten, soort } = grafiekData(); tekenLijn($('#grafiek'), $('#tip'), punten, p => puntTekst(p, soort)); }
+  if ($('#weeggrafiek')) tekenLijn($('#weeggrafiek'), $('#weegtip'), G.gewicht.map(x => ({ ...x, w: x.kg })), p => `${getal(p.kg)} kg`);
+}
+// Een lijn door de punten P in het vak v. tekst(p) staat erbij als je een punt aanwijst.
+function tekenLijn(v, tip, P, tekst) {
+  if (!v.clientWidth) return;
+  const w = v.clientWidth, h = v.clientHeight;
   const laag = Math.min(...P.map(p => p.w)), hoog = Math.max(...P.map(p => p.w)), stap = [1, 2, 5, 10, 20, 50, 100].find(s => (hoog - laag) / s <= 3) || 200;
   const onder = Math.floor(laag / stap) * stap, boven = Math.max(onder + stap, Math.ceil(hoog / stap) * stap);
   const t0 = +dagVan(P[0].datum), t1 = +dagVan(P.at(-1).datum);
@@ -133,15 +173,15 @@ function tekenGrafiek() {
   let s = '';
   for (let q = onder; q <= boven; q += stap) s += `<line class="as" x1="38" x2="${w}" y1="${Y(q)}" y2="${Y(q)}"/><text x="0" y="${Y(q) + 4}">${q}</text>`;
   const stip = p => `<circle cx="${X(p)}" cy="${Y(p.w)}" r="6"/>`;
-  v.innerHTML = `${s}<polyline points="${P.map(p => X(p) + ',' + Y(p.w)).join(' ')}"/><g id="stip">${stip(P.at(-1))}</g><text x="40" y="${h - 6}">${kort(P[0].datum)}</text><text x="${w}" y="${h - 6}" text-anchor="end">${kort(P.at(-1).datum)}</text>`;
+  v.innerHTML = `${s}<polyline points="${P.map(p => X(p) + ',' + Y(p.w)).join(' ')}"/><g class="stip">${stip(P.at(-1))}</g><text x="40" y="${h - 6}">${kort(P[0].datum)}</text><text x="${w}" y="${h - 6}" text-anchor="end">${kort(P.at(-1).datum)}</text>`;
   v.onpointermove = v.onpointerdown = e => {
-    const x = e.clientX - v.getBoundingClientRect().left, p = P.reduce((m, q) => Math.abs(X(q) - x) < Math.abs(X(m) - x) ? q : m), tip = $('#tip');
-    $('#stip').innerHTML = stip(p);
+    const x = e.clientX - v.getBoundingClientRect().left, p = P.reduce((m, q) => Math.abs(X(q) - x) < Math.abs(X(m) - x) ? q : m);
+    v.querySelector('.stip').innerHTML = stip(p);
     tip.hidden = false;
-    tip.textContent = `${kort(p.datum)}: ${puntTekst(p, soort)}`;
+    tip.textContent = `${kort(p.datum)}: ${tekst(p)}`;
     tip.style.left = Math.max(0, Math.min(w - tip.offsetWidth, X(p) - tip.offsetWidth / 2)) + 'px';
   };
-  v.onpointerleave = () => { $('#tip').hidden = true; $('#stip').innerHTML = stip(P.at(-1)); };
+  v.onpointerleave = () => { tip.hidden = true; v.querySelector('.stip').innerHTML = stip(P.at(-1)); };
 }
 
 Object.assign(DOE, {
@@ -156,6 +196,21 @@ Object.assign(DOE, {
     verwijderTrainingen([b.dataset.w]);
     zekerVerwijder = openTraining = null;
     toast('Training verwijderd');
+  },
+  // Het blok verhuist van onderaan naar zijn vaste plek. Het invulvak krijgt meteen de aandacht, zodat je het ziet en direct kunt typen.
+  wOpen() {
+    weegOpen = true;
+    teken();
+    $('#wkg')?.focus();
+    return false;
+  },
+  wLijst() { toonWegingen = !toonWegingen; },
+  wMeer() { weegAantal += 60; },
+  wWeg(b) {
+    if (zekerWeging !== b.dataset.w) { zekerWeging = b.dataset.w; return; }
+    G.gewicht = G.gewicht.filter(w => w.datum !== b.dataset.w);
+    zekerWeging = null;
+    toast('Meting verwijderd');
   }
 });
 document.addEventListener('change', e => { if (e.target.id === 'oefening') { gekozen = e.target.value; teken(); } });

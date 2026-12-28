@@ -110,6 +110,7 @@ document.addEventListener('click', e => {
   if (b.dataset.doe !== 'tOver') zekerOver = false;
   if (b.dataset.doe !== 'tMin') zekerSet = null;
   if (b.dataset.doe !== 'dVerwijder') zekerVerwijder = null;
+  if (b.dataset.doe !== 'wWeg') zekerWeging = null;
   if (b.dataset.doe !== 'sWeg') zekerSchema = null;
   if (b.dataset.doe !== 'sVeegWeg') veegOpen = null;
   if (b.dataset.doe !== 'sWeg' && b.dataset.doe !== 'sOpruimen') opruimen = false;
