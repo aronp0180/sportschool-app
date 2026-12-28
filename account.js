@@ -350,14 +350,14 @@ const PRIVACY = `<div class="uitleg mut"><p>De app bewaart je e-mailadres, je na
   <p>Gebruik je de AI, dan gaan je berichten, je schema's en een samenvatting van je trainingen naar Google Gemini: je oefeningen, sets, herhalingen en gewichten van 12 weken. Wil je je trainingen niet meesturen, zet dat dan uit in de chat. Je naam, je e-mailadres en je lichaamsgewicht gaan niet mee. Zet je trainingen over uit Strong of Hevy, dan leest de app het bestand zelf. Alleen als je de AI laat helpen, gaan de namen van onbekende oefeningen naar Google.</p>
   <p>Bij Account kun je een kopie van je gegevens bewaren en je account met alles erin verwijderen.</p></div>`;
 
-const googleKnop = (doe, t) => `<button class="google" type="button" data-doe="${doe}" ${accBezig ? 'disabled' : ''}><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>${accBezig ? 'Even geduld...' : t}</button>`;
+const googleKnop = (doe, t) => `<button class="google" type="button" data-doe="${doe}" data-tekst="${t}" ${accBezig ? 'disabled' : ''}><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>${accBezig ? 'Even geduld...' : t}</button>`;
 
 function accountScherm() {
   const kop = (klein, groot) => `<div class="top"><div class="rij"><span class="mut">${klein}</span><button class="link" data-doe="aSluit">Terug</button></div><h1>${groot}</h1></div>`;
   const fout = accMelding ? `<p role="alert">${esc(accMelding)}</p>` : '';
   const email = `<label class="mut">E-mailadres<input class="veld" id="aemail" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(accVeld.email)}"></label>`;
   const ww = nieuw => `<label class="mut">Wachtwoord${nieuw ? ', minstens 8 tekens' : ''}<input class="veld" id="aww" type="password" autocomplete="${nieuw ? 'new' : 'current'}-password" value="${esc(accVeld.ww)}"></label>`;
-  const knop = t => `<button class="go" type="submit" ${accBezig ? 'disabled' : ''}>${accBezig ? 'Even geduld...' : t}</button>`;
+  const knop = t => `<button class="go" type="submit" data-tekst="${t}" ${accBezig ? 'disabled' : ''}>${accBezig ? 'Even geduld...' : t}</button>`;
   if (accScherm === 'anders') return `${kop('Let op', 'Ander account')}<div class="pad"><p>Op dit apparaat staan nog trainingen van <span class="mail">${esc(A.email)}</span>. Ga je verder, dan verdwijnen die hier. Wat al online stond, blijft in dat account.</p>
     <button class="alt" data-doe="aLeeg">${zekerLeeg ? 'Zeker weten? Tik nog een keer' : 'Verder met het andere account'}</button></div>`;
   if (accScherm === 'leeg') {
@@ -440,6 +440,17 @@ const terugAdres = () => new URL('./', location.href).href;
 const willekeurig = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, '0')).join('');
 const sha256 = async t => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), b => b.toString(16).padStart(2, '0')).join('');
 
+// Sluit je het venster van Google, dan blijft deze pagina soms gewoon staan. Dan moeten de knoppen weer werken.
+// Alleen de knoppen veranderen, zodat het toetsenbord open blijft als je al aan het typen bent.
+const WACHT_OP_GOOGLE = 8000;
+let googleTimer;
+function googleVrij() {
+  clearTimeout(googleTimer);
+  if (accBezig !== 'google') return;
+  accBezig = false;
+  for (const b of document.querySelectorAll('#main button[data-tekst]')) { b.disabled = false; b.lastChild.data = b.dataset.tekst; }
+}
+
 async function naarGoogle(wat) {
   if (accBezig) return;
   accBezig = true; accMelding = '';
@@ -452,6 +463,8 @@ async function naarGoogle(wat) {
       client_id: FIREBASE.googleId, redirect_uri: terugAdres(), response_type: 'id_token', scope: 'openid email profile', hl: 'nl',
       state: poging.state, nonce: await sha256(poging.nonce), ...(A.uid ? { login_hint: A.email } : { prompt: 'select_account' })
     }));
+    accBezig = 'google';
+    googleTimer = setTimeout(googleVrij, WACHT_OP_GOOGLE);
   } catch { accBezig = false; accMelding = 'Dat lukt nu niet. Probeer het nog eens.'; teken(); }
 }
 
@@ -459,6 +472,7 @@ async function naarGoogle(wat) {
 async function terugVanGoogle() {
   const uit = new URLSearchParams(location.hash.slice(1));
   if (!accountsAan || !uit.has('state') || !(uit.has('id_token') || uit.has('error'))) return;
+  googleVrij();
   history.replaceState(null, '', location.pathname);   // Het bewijs hoort niet in het adres te blijven staan.
   const poging = await opslag.lees('google').catch(() => {});
   await opslag.schrijfLos('google', null).catch(() => {});
@@ -580,5 +594,7 @@ document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id =
 document.addEventListener('input', e => { if (e.target.id === 'aemail') accVeld.email = e.target.value; if (e.target.id === 'aww') accVeld.ww = e.target.value; if (e.target.id === 'mijnnaam') naamVeld = e.target.value; if (e.target.id === 'wistekst') wisTekst = e.target.value; });
 addEventListener('online', accountKijk);
 // Terug met de terugknop vanaf Google: maak de knoppen weer bruikbaar.
-addEventListener('pageshow', e => { if (e.persisted && accScherm) { accBezig = false; teken(); } });
-document.addEventListener('visibilitychange', () => document.hidden ? accountStraks() : accountKijk());
+addEventListener('pageshow', e => { googleVrij(); if (e.persisted && accScherm) { accBezig = false; teken(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) return accountStraks(); googleVrij(); accountKijk(); });
+// Komt het antwoord van Google binnen terwijl deze pagina nog openstaat, dan laadt de app niet opnieuw.
+addEventListener('hashchange', terugVanGoogle);
