@@ -140,7 +140,7 @@ h1{font-size:46px;line-height:1.1}h2{font-size:25px;line-height:1.15}
 @media(prefers-reduced-motion:reduce){.blad{animation:none}}
 .google{width:100%;min-height:58px;display:flex;align-items:center;justify-content:center;gap:12px;border-radius:29px;background:#fff;color:#1f1f1f;font-weight:600;font-size:17px}.google svg{width:22px;height:22px;flex:none}.google:disabled{opacity:.5}
 .of{text-align:center}
-.keus.vier{grid-template-columns:auto auto auto auto}.keus.vier button{font-size:15px;padding:0 6px}
+.keus.vier{grid-template-columns:repeat(4,1fr)}.keus.vier button{font-size:15px;padding:0}
 /* Lichaamsgewicht op het dashboard: het invoervak met de knop ernaast, en de lijst met metingen. */
 .weeg{display:flex;gap:8px;margin-top:6px}.weeg .veld{flex:1;min-width:0}.weeg .alt{min-width:104px}.meting span{flex:1}.meting .link{min-width:88px;padding-left:16px;text-align:right}
 
@@ -294,3 +294,4 @@ nav[hidden]{display:none}
 .beide{margin-bottom:14px}.beide th+th{max-width:96px;overflow:hidden;text-overflow:ellipsis}.beide :is(td,th){padding:9px 0 9px 10px;text-align:right;white-space:nowrap}.beide :is(td,th):first-child{padding-left:0;text-align:left;white-space:normal}.beide td:last-child{color:var(--mark)}.beide tr:last-child td{border:0}.geenbeide{margin-bottom:14px}
 .nieuws .st{display:grid;grid-template-columns:36px 1fr auto;align-items:center;gap:14px;min-height:76px;padding:10px 0;border-top:0}.nieuws .keer{text-align:right}.nieuws strong{display:block;font-family:var(--sport);font-weight:400;font-size:24px;line-height:1.2;text-transform:uppercase;white-space:nowrap}.nieuws .keer small{font-size:14px;color:var(--mark)}
 @media(max-width:350px){.beide td{white-space:normal}.beide th+th{max-width:76px}}
+.keus.maten{grid-template-columns:repeat(4,auto)}.keus.maten button{padding:0 6px}

@@ -267,7 +267,7 @@ function overzetBlok() {
   if (I.klaar) return `${bel}<div class="voorstel overzet" id="overzet"><h2>${aantal(I.klaar.ids.length, 'training', 'trainingen')} overgezet</h2>
     <p class="mut">Je ziet ze op je dashboard. Bij het trainen staat je vorige keer nu al ingevuld.</p>
     <button class="go" data-doe="oSchema">Maak er een schema van</button>
-    ${A.aiTrainingen ? '' : '<p class="mut klein13">Dit zet Mijn trainingen gebruiken aan. De AI van Google ziet dan je oefeningen, sets en gewichten van 12 weken.</p>'}
+    ${trainingenMee() ? '' : '<p class="mut klein13">Dit zet Mijn trainingen gebruiken aan. De AI van Google ziet dan je oefeningen, sets en gewichten van 12 weken.</p>'}
     <button class="link links" data-doe="oTerug">${I.zeker ? 'Zeker weten? Tik nog een keer' : 'Overzetten ongedaan maken'}</button></div>`;
   const u = rekenUit(I), alle = [...I.namen].sort((a, b) => b[1].n - a[1].n), kijk = alle.filter(([, k]) => k.hoe !== 'herkend'), herkend = alle.filter(([, k]) => k.hoe === 'herkend'), vraag = vraagNamen(I);
   const over = [u.al.length && `${aantal(u.al.length, 'training staat', 'trainingen staan')} al in TrainClub.`, I.opwarm && `${aantal(I.opwarm, 'opwarmset gaat', 'opwarmsets gaan')} niet mee.`, u.leeg && `${aantal(u.leeg, 'training heeft', 'trainingen hebben')} geen sets om over te zetten, bijvoorbeeld alleen cardio.`, I.onleesbaar && `${aantal(I.onleesbaar, 'regel heeft', 'regels hebben')} geen leesbare datum.`].filter(Boolean).join(' ');
@@ -366,7 +366,7 @@ Object.assign(DOE, {
   },
   oSchema() {
     if (chat.bezig) return false;
-    if (!A.aiTrainingen) { A.aiTrainingen = true; bewaarAccount().catch(() => {}); }
+    if (!trainingenMee()) { A.aiTrainingen = true; bewaarAccount().catch(() => {}); }
     chat.regels.push({ van: 'ik', tekst: 'Maak een nieuw schema op basis van mijn trainingen.' });
     stuurChat(true);
     return false;

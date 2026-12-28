@@ -202,7 +202,7 @@ function vergelijkBlok() {
   const m = MATEN[groepMaat], lijst = iedereen().map(l => ({ ...l, w: waardeVan(l, groepMaat) })).sort((a, b) => b.w - a.w), hoogste = Math.max(1, lijst[0].w);
   const laatst = l => l.laatste.reduce((d, x) => x.datum > d ? x.datum : d, ''), periode = (w, t) => `<button data-doe="gWeken" data-w="${w}" aria-pressed="${groepWeken === w}">${t}</button>`;
   return `<div class="pad"><div class="rij"><h2>Ranglijst</h2><div class="periode" role="group" aria-label="Periode">${periode(1, 'Deze week')}${periode(4, '4 weken')}</div></div>
-    <div class="keus vier" role="group" aria-label="Wat wil je vergelijken">${Object.entries(MATEN).map(([k, x]) => `<button data-doe="gMaat" data-w="${k}" aria-pressed="${k === groepMaat}">${x.knop}</button>`).join('')}</div>
+    <div class="keus vier maten" role="group" aria-label="Wat wil je vergelijken">${Object.entries(MATEN).map(([k, x]) => `<button data-doe="gMaat" data-w="${k}" aria-pressed="${k === groepMaat}">${x.knop}</button>`).join('')}</div>
     <ol class="stlijst rang">${kopEnIk(lijst).map(l => {
       const open = groepLid === l.uid;
       return `<li class="st ${open ? 'open' : ''} ${l.ik ? 'ik' : ''}"><button class="stkop" data-doe="gLid" data-w="${esc(l.uid)}" aria-expanded="${open}"><span class="plek">${l.plek}</span><span class="stnaam"><b>${l.ik ? 'Jij' : esc(l.naam)}</b><small>${laatst(l) ? `Laatst: ${dagenTerug(laatst(l))}` : 'Nog niet getraind'}</small></span><span class="stand2">${m.tekst(l.w)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
