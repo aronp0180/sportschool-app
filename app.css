@@ -250,6 +250,7 @@ nav[hidden]{display:none}
 .deelknop i{flex:none;width:52px;height:32px;padding:3px;border-radius:16px;background:#34343a}.deelknop i::after{content:"";display:block;width:26px;height:26px;border-radius:50%;background:var(--ink);transition:transform .15s}
 .deelknop[aria-checked=true] i{background:var(--mark)}.deelknop[aria-checked=true] i::after{transform:translateX(20px)}
 @media(prefers-reduced-motion:reduce){.deelknop i::after{transition:none}}
+.vink{flex:none;width:32px;height:32px;padding:4px;border-radius:10px;box-shadow:inset 0 0 0 2px #5c5c66;fill:none;stroke:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.deelknop[aria-checked=true] .vink{background:var(--mark);box-shadow:none;stroke:var(--on)}
 .item .klein:disabled{opacity:.5}
 /* Schema's weghalen: veeg een rij naar links en de rode knop Verwijder schuift van rechts in beeld. De naam van het schema blijft staan. */
 .rij.kop h2{flex:1}
