@@ -93,6 +93,9 @@ function startScherm() {
       || '<div class="pad"><p class="mut">Je hebt nog geen training. Maak er eerst een.</p><button class="go" data-tab="schemas">Naar mijn schema\'s</button>' + (accountsAan && !A.uid ? '<button class="alt" data-doe="aInlog">Inloggen of account maken</button>' : '') + '</div>'}</div>`;
 }
 
+// De grote knop naar de volgende oefening. De naam staat op een eigen regel en wordt afgekapt als hij niet past, zodat de knop altijd even hoog is.
+const volgendeKnop = i => `<button class="go naar" data-doe="tOefening" data-w="${i}"><small>Volgende<i class="lees">:</i></small> <span>${esc(G.oefeningen[G.bezig.items[i].oefening].naam)}</span></button>`;
+
 // Eén set als vakje, met een pijltje erbij als hij klaar is.
 function setVak(x, i, id, toen, gekozen, doe = 'tSet', w = i) {
   const g = x.klaar ? oordeel(x, toen[i]) : '';
@@ -110,19 +113,19 @@ function setScherm() {
   const volgende = volgendeOefening();
   const hoofdknop = !s.klaar ? `<button class="go" data-doe="tKlaar">Set ${t.set + 1} klaar</button>`
     : !alles ? '<button class="go" data-doe="tVerder">Verder met de volgende set</button>'
-    : volgende >= 0 ? `<button class="go" data-doe="tOefening" data-w="${volgende}">Volgende: ${esc(G.oefeningen[t.items[volgende].oefening].naam)}</button>`
+    : volgende >= 0 ? volgendeKnop(volgende)
     : '<button class="go" data-doe="tStop">Training afronden</button>';
   const eersteKeer = o.eigen ? 'Eerste keer' : s.kg === null ? 'Eerste keer, vul je gewicht in' : 'Eerste keer, controleer je gewicht';
   const terug = vorigeGedaan();
   return `<div class="top"><div class="rij"><span class="mut" id="waar">${esc(t.naam)}, ${t.nu + 1} van ${t.items.length}</span><span class="rust" id="rust" role="timer" aria-label="Rusttimer" hidden><i></i><b></b></span><span class="acties"><button class="link" data-doe="tMenu" aria-label="Meer keuzes" aria-expanded="${trainMenu === 'menu'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button><button class="link" data-doe="tStop">Stoppen</button></span></div>
-    ${trainMenu === 'menu' ? menuBlok() : ''}<h1 class="oefening ${o.naam.length > 16 ? 'lang' : o.naam.length > 11 ? 'middel' : ''}">${esc(o.naam)}</h1><div class="rij onder8 vorige"><p class="mut">${vorige ? `Vorige keer: <b>${vorigeTekst(vorige, it.oefening)}</b>` : eersteKeer}</p>${uVraag(it.oefening)}${groepKnop()}</div>
-    <div class="balk">${t.items.map((x, i) => `<button data-doe="tOefening" data-w="${i}" aria-label="${esc(G.oefeningen[x.oefening].naam)}${x.over ? ', overgeslagen' : helemaalKlaar(x) ? ', klaar' : ''}" class="${i === t.nu ? 'nu' : x.over ? 'over' : helemaalKlaar(x) ? 'af' : ''}"><i></i></button>`).join('')}</div></div>
+    ${trainMenu === 'menu' ? menuBlok() : ''}<div class="balk">${t.items.map((x, i) => `<button data-doe="tOefening" data-w="${i}" aria-label="${esc(G.oefeningen[x.oefening].naam)}${x.over ? ', overgeslagen' : helemaalKlaar(x) ? ', klaar' : ''}" class="${i === t.nu ? 'nu' : x.over ? 'over' : helemaalKlaar(x) ? 'af' : ''}"><i></i></button>`).join('')}</div>
+    <h1 class="oefening ${o.naam.length > 16 ? 'lang' : o.naam.length > 11 ? 'middel' : ''}">${esc(o.naam)}</h1><div class="rij onder8 vorige"><p class="mut">${vorige ? `Vorige keer: <b>${vorigeTekst(vorige, it.oefening)}</b>` : eersteKeer}</p>${uVraag(it.oefening)}${groepKnop()}</div></div>
     ${it.over ? `<div class="pad"><p>Overgeslagen. Van deze oefening wordt niets opgeslagen.</p>
-      ${volgende >= 0 ? `<button class="go" data-doe="tOefening" data-w="${volgende}">Volgende: ${esc(G.oefeningen[t.items[volgende].oefening].naam)}</button>` : '<button class="go" data-doe="tStop">Training afronden</button>'}
+      ${volgende >= 0 ? volgendeKnop(volgende) : '<button class="go" data-doe="tStop">Training afronden</button>'}
       <button class="alt" data-doe="tToch">Toch doen</button></div>` : `<div class="pad log"><div class="sets">${it.sets.map((x, i) => setVak(x, i, it.oefening, toen, i === t.set)).join('')}</div>
       <div class="rij mut doel"><span>Doel: ${it.doel.sets} × ${reps(it.doel.reps)}</span><span><button class="link" data-doe="tMin" ${it.sets.length < 2 ? 'disabled' : ''} aria-label="Set ${t.set + 1} verwijderen">${zekerSet === t.set ? 'Zeker?' : '− set ' + (t.set + 1)}</button><button class="link" data-doe="tPlus" ${it.sets.length > 11 ? 'disabled' : ''} aria-label="Set toevoegen">+ set</button></span></div>
       ${regelaar('kg')}${regelaar('reps')}
-      ${terug ? `<div class="metterug"><button class="alt" data-doe="tVorige" aria-label="Terug naar set ${terug.set + 1} van ${esc(G.oefeningen[t.items[terug.nu].oefening].naam)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Terug</button>${hoofdknop}</div>` : hoofdknop}${s.klaar ? `<button class="alt" data-doe="tOngedaan">Set ${t.set + 1} niet gedaan</button>` : ''}${alles ? '' : overslaKnop()}${!s.klaar && volgende >= 0 ? `<p class="mut hierna">Hierna: ${esc(G.oefeningen[t.items[volgende].oefening].naam)}</p>` : ''}</div>`}${trainMenu === 'groep' && groepNu() ? groepBlad() : ''}`;
+      ${terug ? `<div class="metterug"><button class="alt" data-doe="tVorige" aria-label="Terug naar set ${terug.set + 1} van ${esc(G.oefeningen[t.items[terug.nu].oefening].naam)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Terug</button>${hoofdknop}</div>` : hoofdknop}<div class="onderknoppen">${s.klaar ? `<button class="link sla" data-doe="tOngedaan">Set ${t.set + 1} niet gedaan</button>` : ''}${alles ? '' : overslaKnop()}</div>${!s.klaar && volgende >= 0 ? `<p class="mut hierna">Hierna: ${esc(G.oefeningen[t.items[volgende].oefening].naam)}</p>` : ''}</div>`}${trainMenu === 'groep' && groepNu() ? groepBlad() : ''}`;
 }
 
 // Voorstel om zwaarder te gaan. Haalde je de vorige keer in alle sets je herhalingen, dan noemt de app de volgende stap uit je gewichtenreeks.
@@ -178,6 +181,9 @@ function pasMaten() {
     let maat = parseFloat(getComputedStyle(el).fontSize);
     while (el.scrollWidth > el.clientWidth && maat > 12) el.style.fontSize = (maat -= 2) + 'px';
   }
+  // Past de regel "Hierna" niet meer helemaal boven het menu, dan staat hij er niet. Een halve regel oogt slordig.
+  const hierna = $('.hierna'), main = $('#main');
+  if (hierna) { hierna.hidden = false; hierna.hidden = hierna.getBoundingClientRect().bottom + main.scrollTop > main.getBoundingClientRect().bottom + 1; }
 }
 
 const trainScherm = () => !G.bezig ? startScherm() : trainMenu === 'kies' ? kiesTrainScherm() : trainMenu === 'reeks' ? reeksScherm() : G.bezig.afronden ? afrondScherm() : setScherm();

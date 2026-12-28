@@ -330,11 +330,13 @@ function accountBlok() {
   return `<p class="mail">${esc(A.email)}</p><p class="mut" id="accstand">${esc(accTekst())}</p>
     ${A.onbevestigd && !A.verlopen ? '<p class="mut">Je e-mailadres is nog niet bevestigd. Tik op de link in de mail. Kijk ook bij ongewenste mail.</p><button class="alt" data-doe="aBevestig">Stuur de mail opnieuw</button>' : ''}
     ${A.verlopen ? '<button class="go" data-doe="aInlog">Opnieuw inloggen</button>' : ''}
-    <button class="alt" data-doe="aUit">${zekerUit ? (zekerUit === 'vuil' ? 'Nog niet alles staat online. Toch uitloggen?' : 'Zeker weten? Tik nog een keer') : 'Uitloggen'}</button>
-    ${zekerUit ? '<p class="mut">Je trainingen gaan van dit apparaat af. Wat online staat, blijft in je account.</p>' : ''}`;
+`;
 }
+// Uitloggen staat onderaan het scherm, bij Account verwijderen.
+const uitlogBlok = () => `<button class="alt ruim" data-doe="aUit">${zekerUit ? (zekerUit === 'vuil' ? 'Nog niet alles staat online. Toch uitloggen?' : 'Zeker weten? Tik nog een keer') : 'Uitloggen'}</button>
+    ${zekerUit ? '<p class="mut">Je trainingen gaan van dit apparaat af. Wat online staat, blijft in je account.</p>' : ''}`;
 function kopieBlok() {
-  return `<h2>Kopie</h2><p class="mut">Bewaar af en toe zelf een bestand met al je trainingen, bijvoorbeeld in iCloud Drive of Google Drive.</p>
+  return `<h2 class="ruim">Kopie</h2><p class="mut">Bewaar af en toe zelf een bestand met al je trainingen, bijvoorbeeld in iCloud Drive of Google Drive.</p>
     <button class="alt" data-doe="kBewaar">Kopie bewaren</button>`;
 }
 // De tekst van zo'n kopie: alles behalve een training die nog loopt.
@@ -344,7 +346,7 @@ function kopieTekst() {
 }
 // Opnieuw beginnen staat alleen in beeld als er iets te wissen valt. De uitleg en de bevestiging staan op een eigen scherm.
 function leegBlok() {
-  return G.trainingen.length || G.schemas.length || G.gewicht.length ? `<h2>Opnieuw beginnen</h2><p class="mut">Wist al je trainingen${G.gewicht.length ? ", al je schema's en je lichaamsgewicht" : " en al je schema's"}.${A.uid ? ' Je account blijft bestaan.' : ''}</p>
+  return G.trainingen.length || G.schemas.length || G.gewicht.length ? `<h2 class="ruim">Opnieuw beginnen</h2><p class="mut">Wist al je trainingen${G.gewicht.length ? ", al je schema's en je lichaamsgewicht" : " en al je schema's"}.${A.uid ? ' Je account blijft bestaan.' : ''}</p>
     <button class="alt" data-doe="leegOpen">Alles leeghalen</button>` : '';
 }
 
@@ -356,8 +358,8 @@ function accountPagina() {
   return `<div class="top"><div class="rij"><span class="mut">Account</span><button class="link" data-tab="${vanTab}">Terug</button></div><h1 class="wie">${esc(G.naam || 'Instellingen')}</h1></div>
     <div class="pad">${accountsAan ? accountBlok() : ''}
       <label class="mut">Je naam<input class="veld" id="ikben" value="${esc(G.naam || '')}" maxlength="30" autocomplete="name"></label>
-      ${kopieBlok()}<h2>App</h2>${schermBlok()}<button class="alt" id="ververs">App vernieuwen</button>${leegBlok()}
-      ${A.uid ? '<button class="alt ruim" data-doe="aWeg">Account verwijderen</button>' : ''}</div>`;
+      ${kopieBlok()}<h2 class="ruim">App</h2>${schermBlok()}<button class="alt" id="ververs">App vernieuwen</button>${leegBlok()}
+      ${A.uid ? `${uitlogBlok()}<button class="alt" data-doe="aWeg">Account verwijderen</button>` : ''}</div>`;
 }
 
 const PRIVACY = `<div class="uitleg mut"><p>De app bewaart je e-mailadres, je naam, je trainingen en, als je dat bijhoudt, je lichaamsgewicht. Dat is nodig om je account te laten werken. Er zijn geen advertenties en je gegevens worden niet verkocht.</p>

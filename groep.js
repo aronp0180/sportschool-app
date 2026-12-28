@@ -158,18 +158,19 @@ function groepBlad() {
   const id = nuOefening().oefening, lijst = groepBij({ id, naam: G.oefeningen[id].naam }), anderen = lijst.some(l => !l.ik);
   const stand = groepHaalt ? 'Bezig met ophalen...' : groepFout ? (standNu() ? `Geen verbinding. Stand van ${new Date(standNu().tijd).toLocaleString('nl-NL', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` : 'Ophalen lukt nu niet.') : '';
   return `<button class="naast donker" data-doe="gDicht" aria-label="Sluiten"></button><section class="blad" role="dialog" aria-modal="true" aria-labelledby="bladkop">
-    <div class="rij"><span class="mut">${esc(groepNu().naam)}</span><button class="link" id="bladdicht" data-doe="gDicht">Sluiten</button></div>${mijnGroepen().length > 1 ? groepWissel(true) : ''}
+    <div class="rij"><span class="mut">${mijnGroepen().length > 1 ? 'Vergelijk met' : esc(groepNu().naam)}</span><button class="link" id="bladdicht" data-doe="gDicht">Sluiten</button></div>${mijnGroepen().length > 1 ? groepWissel(true) : ''}
     <h2 id="bladkop">${esc(G.oefeningen[id].naam)}</h2>
     ${standLijst(lijst)}
     ${anderen || groepHaalt || groepFout ? '' : '<p class="mut">Nog niemand anders in je groep deed deze oefening.</p>'}
     <p class="mut" role="status">${stand}</p></section>`;
 }
 
+// De volgorde is ook de volgorde op het scherm. Kilo's zijn leuk om te zien, maar niet het belangrijkst: die staan achteraan.
 const MATEN = {
   n: { knop: 'Trainingen', tekst: n => `${n}`, uitleg: 'Aantal trainingen.' },
-  kg: { knop: "Kilo's", tekst: n => `${groot(n)} kg`, uitleg: 'Gewicht keer herhalingen, van alle sets samen. Je eigen lichaamsgewicht telt niet mee.' },
   r: { knop: 'Records', tekst: n => `${n}`, uitleg: 'Nieuwe records. De eerste keer dat je een oefening doet, telt niet mee.' },
-  reeks: { knop: 'Op rij', tekst: n => `${n} ${n === 1 ? 'week' : 'weken'}`, uitleg: 'Zoveel weken op rij minstens één keer getraind.' }
+  reeks: { knop: 'Op rij', tekst: n => `${n} ${n === 1 ? 'week' : 'weken'}`, uitleg: 'Zoveel weken op rij minstens één keer getraind.' },
+  kg: { knop: "Kilo's", tekst: n => `${groot(n)} kg`, uitleg: 'Gewicht keer herhalingen, van alle sets samen. Je eigen lichaamsgewicht telt niet mee.' }
 };
 const GETAL = new Intl.NumberFormat('nl-NL');
 const groot = n => GETAL.format(Math.round(n));
@@ -182,11 +183,13 @@ function waardeVan(l, maat) {
   if (maat === 'reeks') return Object.keys(l.weken).some(w => w >= maandagVan(nu, 1)) ? l.reeks : 0;
   return Array.from({ length: groepWeken }, (_, i) => l.weken[maandagVan(nu, i)]?.[maat] || 0).reduce((a, b) => a + b, 0);
 }
-// Bovenaan: hoeveel de groep deze week samen deed, met de vier weken ervoor.
+// Bovenaan: hoeveel de groep deze week samen deed, met de vier weken ervoor. Naast het aantal trainingen staan de nieuwe records.
+// De kilo's staan daar klein onder: leuk om te zien, maar niet waar het om gaat.
 function samenBlok() {
   const alle = iedereen(), nu = new Date(), som = (terug, maat) => alle.reduce((a, l) => a + (l.weken[maandagVan(nu, terug)]?.[maat] || 0), 0);
   const weken = [4, 3, 2, 1, 0].map(terug => ({ van: maandagVan(nu, terug), n: som(terug, 'n') })), hoogste = Math.max(3, ...weken.map(w => w.n)), n = weken[4].n;
-  return `<div class="pad samenblok"><div class="cijfer"><p class="groot">${n}</p><p class="sinds"><b class="op">${groot(som(0, 'kg'))} kg</b>samen getild</p></div>
+  const r = som(0, 'r'), kg = som(0, 'kg');
+  return `<div class="pad samenblok"><div class="cijfer"><p class="groot">${n}</p>${r || kg ? `<p class="sinds">${r ? `<b class="op">${r} ${r === 1 ? 'record' : 'records'}</b>` : ''}${kg ? `${groot(kg)} kg getild` : 'deze week'}</p>` : ''}</div>
     <p class="mut onderschrift">${n === 1 ? 'Training' : 'Trainingen'} van de groep deze week</p>
     <div><div class="weken vijf" role="img" aria-label="Trainingen van de groep per week: ${weken.map(w => `week van ${kort(w.van)}: ${w.n}`).join(', ')}">${weken.map((w, i) => { const h = Math.max(3, Math.round(w.n / hoogste * 64)); return `<div class="${i === 4 ? 'nu' : ''}"><b>${w.n || ''}</b><svg height="${h}"><rect width="100%" height="${h + 4}" rx="${w.n ? 4 : 1}"/></svg></div>`; }).join('')}</div>
     <div class="rij weekas"><span>${kort(weken[0].van)}</span><span>deze week</span></div></div></div>`;
@@ -250,7 +253,7 @@ function groepScherm() {
   if (!uit && algemeen) return `${boven}<div class="pad">${naam}${fout}<p>Vergelijk jezelf met iedereen die TrainClub gebruikt en ook lid is geworden.</p>
     <button class="go" data-doe="gAlgemeen" ${groepBezig ? 'disabled' : ''}>${groepBezig ? 'Even geduld...' : 'Lid worden'}</button>${ziet}</div>`;
   if (!uit) return `${boven}<div class="pad">${naam}${fout}
-    ${mijnVrienden().length ? '<p>Je blijft ook lid van de groepen waar je al in zit.</p>' : ''}<h2>Lid worden</h2><input class="veld code" id="gcode" aria-label="Code van de groep" placeholder="Code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(groepVeld.code)}">
+    ${mijnVrienden().length ? '<p>Je blijft ook lid van de groepen waar je al in zit.</p>' : ''}<h2${naam || fout || mijnVrienden().length ? ' class="ruim"' : ''}>Lid worden</h2><input class="veld code" id="gcode" aria-label="Code van de groep" placeholder="Code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(groepVeld.code)}">
     <button class="go" data-doe="gWord" ${groepBezig ? 'disabled' : ''}>${groepBezig ? 'Even geduld...' : 'Lid worden'}</button>
     <h2 class="ruim">Zelf beginnen</h2><input class="veld" id="gnaam" aria-label="Naam van je groep" placeholder="Naam van je groep" maxlength="30" autocomplete="off" value="${esc(groepVeld.naam)}">
     <button class="alt" data-doe="gMaak" ${groepBezig ? 'disabled' : ''}>Groep maken</button>${ziet}</div>`;
@@ -258,7 +261,7 @@ function groepScherm() {
     <button class="go" data-doe="gDeel">Uitnodiging delen</button>`;
   // Ben je nog alleen, dan staat uitnodigen bovenaan.
   const alleen = !algemeen && standNu() && iedereen().length === 1;
-  return `${boven}${alleen ? `<div class="pad"><p>Je bent nog de enige in deze groep. Deel de code en vergelijk jullie trainingen.</p>${nodig}</div>` : ''}${samenBlok()}${vergelijkBlok()}${recordsBlok()}${oefeningBlok()}<div class="pad">
+  return `${boven}${alleen ? `<div class="pad"><p>Je bent nog de enige in deze groep. Deel de code en vergelijk jullie trainingen.</p>${nodig.replace('<h2>', '<h2 class="ruim">')}</div>` : ''}${samenBlok()}${vergelijkBlok()}${recordsBlok()}${oefeningBlok()}<div class="pad">
     ${groepFout ? '<p class="mut">Ophalen lukt nu niet. Je ziet de laatst bekende stand.</p>' : ''}
     ${algemeen && standNu() && !groepFout ? `<p class="mut klein13">De anderen worden hier één keer per uur bijgewerkt, voor het laatst op ${new Date(standNu().tijd).toLocaleString('nl-NL', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}. Je eigen stand klopt altijd.</p>` : ''}
     ${alleen ? '' : nodig}
