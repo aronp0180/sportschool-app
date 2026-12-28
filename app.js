@@ -26,7 +26,7 @@ const opslagScherm = () => `<div class="top"><h1>Opslaan lukt niet</h1></div><di
 
 let vorigScherm = '';
 function tekenScherm() {
-  const nu = [tab, scherm.open, scherm.kiezen, scherm.chat, scherm.groep, scherm.standaard, scherm.stSoort, G.bezig?.nu, G.bezig?.afronden, trainMenu === 'kies', trainMenu === 'reeks', !!klaar, accScherm, groepNu()?.id, keuzeNu(), A.uid, moetInloggen(), moetNaam()].join(), hoogte = $('#main').scrollTop;
+  const nu = [tab, scherm.open, scherm.kiezen, scherm.chat, chat.inlaad?.kies, scherm.groep, scherm.standaard, scherm.stSoort, G.bezig?.nu, G.bezig?.afronden, trainMenu === 'kies', trainMenu === 'reeks', !!klaar, accScherm, groepNu()?.id, keuzeNu(), A.uid, moetInloggen(), moetNaam()].join(), hoogte = $('#main').scrollTop;
   $('#main').innerHTML = (opslagFout ? opslagScherm() : moetInloggen() ? startInlogScherm() : moetNaam() ? naamScherm() : schermen[tab]()) + tipBlad();
   $('#nav').hidden = opslagFout || moetInloggen() || moetNaam();
   $('#nieuw').innerHTML = nieuwBalk();
