@@ -321,7 +321,7 @@ function accountPagina() {
   return `<div class="top"><div class="rij"><span class="mut">Account</span><button class="link" data-tab="${vanTab}">Terug</button></div><h1 class="wie">${esc(G.naam || 'Instellingen')}</h1></div>
     <div class="pad">${accountsAan ? accountBlok() : ''}
       <label class="mut">Je naam<input class="veld" id="ikben" value="${esc(G.naam || '')}" maxlength="30" autocomplete="name"></label>
-      ${kopieBlok()}<h2>App</h2><button class="alt" id="ververs">App vernieuwen</button>${leegBlok()}
+      ${kopieBlok()}<h2>App</h2>${schermBlok()}<button class="alt" id="ververs">App vernieuwen</button>${leegBlok()}
       ${A.uid ? '<button class="alt ruim" data-doe="aWeg">Account verwijderen</button>' : ''}</div>`;
 }
 

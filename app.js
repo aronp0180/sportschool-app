@@ -49,6 +49,7 @@ function teken() {
     tekenMenu();
   }
   iedereenNu = null;
+  regelScherm();
 }
 
 // Haalt de nieuwste versie op en start de app opnieuw. Je gegevens en een lopende training blijven staan.
@@ -139,13 +140,14 @@ document.addEventListener('change', e => {
 
 (async () => {
   try {
-    const bewaard = await opslag.leesAlles(['gegevens', 'account', 'groep']);
+    const bewaard = await opslag.leesAlles(['gegevens', 'account', 'groep', 'instel']);
     G = bewaard.gegevens || G;
     A = accountsAan && bewaard.account || {};
     // Zijn de trainingen weg maar het account niet, haal dan alles opnieuw op.
     if (A.uid && !bewaard.gegevens) A = { uid: A.uid, email: A.email, vernieuw: A.vernieuw, bekend: {} };
     groepStanden = bewaard.groep || {};
     if (groepStanden.leden) groepStanden = {};   // Zo bewaarde een oudere versie het.
+    Object.assign(instel, bewaard.instel);
   } catch { opslagFout = true; }
   teken();
   welkom();
@@ -164,7 +166,7 @@ document.addEventListener('change', e => {
     });
     try {
       const sw = dienst = await navigator.serviceWorker.register('sw.js');
-      document.addEventListener('visibilitychange', () => document.hidden || sw.update().catch(() => {}));
+      document.addEventListener('visibilitychange', () => document.hidden || sw?.update().catch(() => {}));
     } catch {}
   }
 })();

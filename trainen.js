@@ -233,6 +233,44 @@ Object.assign(DOE, {
   }
 });
 
+// Scherm aan tijdens een training. De telefoon laat het scherm zelf weer los zodra de app uit beeld gaat.
+// Daarom vraagt de app het opnieuw bij terugkomen en na elke tik. Na een kwartier zonder aanraking gaat het scherm weer gewoon uit.
+// instel zijn de keuzes voor dit toestel. Ze gaan niet mee naar je account.
+const SCHERM_RUST = 15 * 6e4, schermKan = 'wakeLock' in navigator;
+let instel = { scherm: true }, schermSlot = null, schermVraagt = false, schermFout = false, schermTik = Date.now(), schermTimer;
+const bewaarInstel = () => opslag.schrijfLos('instel', instel).catch(() => {});
+const schermMoet = () => schermKan && instel.scherm && !!G.bezig && !document.hidden && Date.now() - schermTik < SCHERM_RUST;
+async function regelScherm() {
+  if (!schermMoet()) { const s = schermSlot; schermSlot = null; s?.release().catch(() => {}); return; }
+  if (schermSlot || schermVraagt) return;
+  schermVraagt = true;
+  try {
+    const s = await navigator.wakeLock.request('screen');
+    s.addEventListener('release', () => { if (schermSlot === s) schermSlot = null; });
+    schermSlot = s;
+    schermFout = false;
+    schermWacht();
+    if (!instel.gemeld) { instel.gemeld = true; bewaarInstel(); toast('Je scherm blijft aan tijdens de training. Uitzetten kan bij Account.'); }
+  } catch { schermFout = true; }   // Bijvoorbeeld door de spaarstand. Bij de volgende tik probeert de app het opnieuw.
+  schermVraagt = false;
+  if (!schermMoet()) regelScherm();   // De training is intussen gestopt.
+}
+// Kijkt opnieuw zodra het kwartier na de laatste aanraking om is.
+const schermWacht = () => { clearTimeout(schermTimer); schermTimer = setTimeout(regelScherm, schermTik + SCHERM_RUST + 1000 - Date.now()); };
+function schermActief() {
+  schermTik = Date.now();
+  schermWacht();
+  if (!schermSlot && !schermFout) regelScherm();   // Na een mislukte poging probeert de tik zelf het opnieuw, via teken().
+}
+for (const soort of ['pointerdown', 'keydown']) document.addEventListener(soort, schermActief, { capture: true, passive: true });
+document.addEventListener('visibilitychange', regelScherm);
+// De schakelaar bij Account.
+function schermBlok() {
+  if (!schermKan) return '<p class="mut">Het scherm aan houden tijdens het trainen kan niet in deze browser.</p>';
+  return `<button class="rij deelknop" role="switch" aria-checked="${instel.scherm}" data-doe="iScherm"><span>Scherm aan tijdens het trainen<small class="mut">${instel.scherm && schermFout ? 'Dat lukte net niet. Het kan aan de spaarstand van je telefoon liggen.' : 'Je hoeft je telefoon niet steeds te ontgrendelen. Het kost wel batterij.'}</small></span><i></i></button>`;
+}
+DOE.iScherm = () => { instel.scherm = !instel.scherm; instel.gemeld = true; schermFout = false; bewaarInstel(); teken(); return false; };
+
 document.addEventListener('focusin', e => {
   if (e.target.id !== 'tkg' && e.target.id !== 'treps') return;
   e.target.select();
