@@ -1,5 +1,5 @@
 // Scherm "Dashboard": trainingen per week, grafiek, records en geschiedenis.
-let gekozen = null, opHerhalingen = false, toonTabel = false, toonAantal = 10, openTraining = null, zekerVerwijder = null;
+let gekozen = null, wijze = 'kg', toonTabel = false, toonAantal = 10, openTraining = null, zekerVerwijder = null;
 
 // Eén vaste opmaak voor datums en voor sorteren op naam. Die elke keer opnieuw laten maken is veel trager.
 const DAG_KORT = new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'short', timeZone: 'UTC' }), DAG_JAAR = new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -45,10 +45,25 @@ function herhalingen(id) {
   }
   return [...dagen].map(([datum, sets]) => ({ datum, sets, w: totaal(sets) }));
 }
+// Geschatte 1RM: het gewicht dat je naar schatting één keer kunt tillen. Volgens Epley is dat gewicht keer (1 + herhalingen / 30).
+// Bij één herhaling is het gewoon het gewicht zelf. Het blijft een schatting, daarom afgerond op hele kilo's.
+const rm = s => Math.round(s.reps > 1 ? s.kg * (1 + s.reps / 30) : s.kg);
+// De hoogste schatting per dag, met de set waar die uit komt.
+function schatting(id) {
+  const dagen = new Map();
+  for (const t of opDatum()) for (const o of t.oefeningen) {
+    if (o.oefening !== id) continue;
+    for (const x of o.sets) if (x.kg > 0 && !(rm(x) <= dagen.get(t.datum)?.w)) dagen.set(t.datum, { ...x, w: rm(x) });
+  }
+  return [...dagen].map(([datum, x]) => ({ datum, ...x }));
+}
+// wijze is wat je koos: 'kg' (zwaarste set), 'reps' (herhalingen samen) of 'rm' (geschatte 1RM).
 // Zonder extra gewicht valt er geen gewicht te tonen. Dan zie je altijd je herhalingen.
+// Bij een oefening met je eigen lichaamsgewicht zegt een 1RM over alleen het extra gewicht niets. Die keuze is er dan niet.
 function grafiekData() {
-  const zwaarste = verloop(gekozen), zonderGewicht = zwaarste.every(p => p.kg === 0), opReps = opHerhalingen || zonderGewicht;
-  return { opReps, zonderGewicht, punten: opReps ? herhalingen(gekozen) : zwaarste.map(p => ({ ...p, w: p.kg })) };
+  const zwaarste = verloop(gekozen), zonderGewicht = zwaarste.every(p => p.kg === 0), kanRm = !zonderGewicht && !G.oefeningen[gekozen].eigen;
+  const soort = zonderGewicht ? 'reps' : wijze === 'rm' && !kanRm ? 'kg' : wijze;
+  return { soort, opReps: soort === 'reps', zonderGewicht, kanRm, punten: soort === 'reps' ? herhalingen(gekozen) : soort === 'rm' ? schatting(gekozen) : zwaarste.map(p => ({ ...p, w: p.kg })) };
 }
 const metEenheid = (w, opReps) => opReps ? `${w}` : `${G.oefeningen[gekozen].eigen ? '+' : ''}${getal(w)} kg`;
 // Bijvoorbeeld "80 kg: 8, 8, 8, 7". Bij verschillende gewichten staat elke set apart.
@@ -57,7 +72,7 @@ function perSet(sets) {
   if (!sets.every(s => s.kg === kg)) return sets.map(s => setTekst(s, gekozen)).join(', ');
   return (G.oefeningen[gekozen].eigen && !kg ? '' : `${G.oefeningen[gekozen].eigen ? '+' : ''}${getal(kg)} kg: `) + sets.map(s => s.reps).join(', ');
 }
-const puntTekst = (p, opReps) => opReps ? perSet(p.sets) : vorigeTekst(p, gekozen);
+const puntTekst = (p, soort) => soort === 'reps' ? perSet(p.sets) : soort === 'rm' ? `${getal(p.w)} kg, uit ${vorigeTekst(p, gekozen)}` : vorigeTekst(p, gekozen);
 
 function weekBlok() {
   const nu = new Date(), dag = (nu.getDay() + 6) % 7;
@@ -75,15 +90,15 @@ function grafiekBlok() {
   const ids = gedaneOefeningen();
   if (!ids.length) return '<p class="pad mut">Na je eerste training zie je hier je vooruitgang.</p>';
   if (!ids.includes(gekozen)) gekozen = ids[0];
-  const { punten, opReps, zonderGewicht } = grafiekData(), eerste = punten[0], laatste = punten.at(-1), verschil = Math.round((laatste.w - eerste.w) * 100) / 100;
+  const { punten, soort, opReps, zonderGewicht, kanRm } = grafiekData(), eerste = punten[0], laatste = punten.at(-1), verschil = Math.round((laatste.w - eerste.w) * 100) / 100;
   const namen = [...ids].sort((a, b) => OP_NAAM.compare(G.oefeningen[a].naam, G.oefeningen[b].naam));
   return `<div class="pad"><h2>Vooruitgang</h2>
     <select class="veld" id="oefening" aria-label="Kies een oefening">${namen.map(id => `<option value="${esc(id)}" ${id === gekozen ? 'selected' : ''}>${esc(G.oefeningen[id].naam)}</option>`).join('')}</select>
-    ${zonderGewicht ? '' : `<div class="keus" role="group" aria-label="Wat wil je zien"><button data-doe="dGewicht" aria-pressed="${!opReps}">Gewicht</button><button data-doe="dReps" aria-pressed="${opReps}">Herhalingen</button></div>`}
-    <div><p class="groot">${metEenheid(laatste.w, opReps)}</p><p class="mut">${opReps ? 'Herhalingen samen' : 'Zwaarste set'} op ${kort(laatste.datum)}${punten.length > 1 ? `, ${verschil ? `${verschil > 0 ? '+' : '−'}${getal(Math.abs(verschil))}${opReps ? '' : ' kg'}` : 'gelijk'} sinds ${kort(eerste.datum)}` : ''}</p>${opReps ? `<p class="mut"><b>${perSet(laatste.sets)}</b> per set</p>` : ''}</div>
+    ${zonderGewicht ? '' : `<div class="keus ${kanRm ? 'trio' : ''}" role="group" aria-label="Wat wil je zien"><button data-doe="dGewicht" aria-pressed="${soort === 'kg'}">Gewicht</button><button data-doe="dReps" aria-pressed="${opReps}">Herhalingen</button>${kanRm ? `<button data-doe="dRm" aria-pressed="${soort === 'rm'}" aria-label="Geschatte 1RM">1RM</button>` : ''}</div>`}
+    <div><p class="groot">${metEenheid(laatste.w, opReps)}</p><p class="mut">${opReps ? 'Herhalingen samen' : soort === 'rm' ? 'Geschatte 1RM' : 'Zwaarste set'} op ${kort(laatste.datum)}${punten.length > 1 ? `, ${verschil ? `${verschil > 0 ? '+' : '−'}${getal(Math.abs(verschil))}${opReps ? '' : ' kg'}` : 'gelijk'} sinds ${kort(eerste.datum)}` : ''}</p>${opReps ? `<p class="mut"><b>${perSet(laatste.sets)}</b> per set</p>` : soort === 'rm' ? `<p class="mut">Uit <b>${vorigeTekst(laatste, gekozen)}</b>. Een schatting van wat je één keer kunt tillen.</p>` : ''}</div>
     ${punten.length > 1 ? `<div class="grafiek"><svg id="grafiek" role="img" aria-label="Verloop van ${esc(G.oefeningen[gekozen].naam)}, van ${metEenheid(eerste.w, opReps)} naar ${metEenheid(laatste.w, opReps)}"></svg><div id="tip" hidden></div></div>
       <button class="link links" data-doe="dTabel" aria-expanded="${toonTabel}">${toonTabel ? 'Verberg tabel' : 'Toon als tabel'}</button>
-      ${toonTabel ? `<table><tr><th>Datum</th><th>${opReps ? 'Per set' : 'Beste set'}</th></tr>${[...punten].reverse().map(p => `<tr><td>${kort(p.datum)}</td><td>${puntTekst(p, opReps)}</td></tr>`).join('')}</table>` : ''}`
+      ${toonTabel ? `<table><tr><th>Datum</th><th>${opReps ? 'Per set' : soort === 'rm' ? 'Geschatte 1RM' : 'Beste set'}</th></tr>${[...punten].reverse().map(p => `<tr><td>${kort(p.datum)}</td><td>${puntTekst(p, soort)}</td></tr>`).join('')}</table>` : ''}`
     : '<p class="mut">De grafiek verschijnt na je tweede keer.</p>'}</div>`;
 }
 
@@ -110,7 +125,7 @@ function dashboardScherm() {
 function tekenGrafiek() {
   const v = $('#grafiek');
   if (!v || !v.clientWidth) return;
-  const { punten: P, opReps } = grafiekData(), w = v.clientWidth, h = v.clientHeight;
+  const { punten: P, soort } = grafiekData(), w = v.clientWidth, h = v.clientHeight;
   const laag = Math.min(...P.map(p => p.w)), hoog = Math.max(...P.map(p => p.w)), stap = [1, 2, 5, 10, 20, 50, 100].find(s => (hoog - laag) / s <= 3) || 200;
   const onder = Math.floor(laag / stap) * stap, boven = Math.max(onder + stap, Math.ceil(hoog / stap) * stap);
   const t0 = +dagVan(P[0].datum), t1 = +dagVan(P.at(-1).datum);
@@ -123,15 +138,16 @@ function tekenGrafiek() {
     const x = e.clientX - v.getBoundingClientRect().left, p = P.reduce((m, q) => Math.abs(X(q) - x) < Math.abs(X(m) - x) ? q : m), tip = $('#tip');
     $('#stip').innerHTML = stip(p);
     tip.hidden = false;
-    tip.textContent = `${kort(p.datum)}: ${puntTekst(p, opReps)}`;
+    tip.textContent = `${kort(p.datum)}: ${puntTekst(p, soort)}`;
     tip.style.left = Math.max(0, Math.min(w - tip.offsetWidth, X(p) - tip.offsetWidth / 2)) + 'px';
   };
   v.onpointerleave = () => { $('#tip').hidden = true; $('#stip').innerHTML = stip(P.at(-1)); };
 }
 
 Object.assign(DOE, {
-  dGewicht() { opHerhalingen = false; },
-  dReps() { opHerhalingen = true; },
+  dGewicht() { wijze = 'kg'; },
+  dReps() { wijze = 'reps'; },
+  dRm() { wijze = 'rm'; },
   dTabel() { toonTabel = !toonTabel; },
   dMeer() { toonAantal += 20; },
   dOpen(b) { openTraining = openTraining === b.dataset.w ? null : b.dataset.w; },
