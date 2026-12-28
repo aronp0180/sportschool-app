@@ -114,6 +114,8 @@ h1{font-size:46px;line-height:1.1}h2{font-size:25px;line-height:1.15}
 .rust.om,.rust.om b{color:var(--mark)}.rust.om i{font-weight:600}
 .rust.net{animation:knipper .5s 3}@keyframes knipper{50%{opacity:.2}}
 @media(prefers-reduced-motion:reduce){.rust.net{animation:none}}
+/* Voorstel om zwaarder te gaan: de tekst boven het gewicht en een rand om de plusknop. */
+.stap label b{color:var(--mark);font-weight:600;white-space:nowrap}.stap.voorstel>button:last-child{box-shadow:inset 0 0 0 2px var(--mark)}
 .menu .rusttijd{min-height:56px;margin:0;padding:0 10px 0 20px;border-top:1px solid #3a3a40;font-weight:500}
 .menu .teller button{width:44px;min-height:44px;padding:0;text-align:center;border-radius:50%;background:#34343a;font-size:20px}.menu .teller button:active{background:#55555e}.menu .teller b{width:54px}
 

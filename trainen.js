@@ -94,7 +94,7 @@ function setScherm() {
     : volgende >= 0 ? `<button class="go" data-doe="tOefening" data-w="${volgende}">Volgende: ${esc(G.oefeningen[t.items[volgende].oefening].naam)}</button>`
     : '<button class="go" data-doe="tStop">Training afronden</button>';
   const eersteKeer = o.eigen ? 'Eerste keer' : s.kg === null ? 'Eerste keer, vul je gewicht in' : 'Eerste keer, controleer je gewicht';
-  const regelaar = (veld, naam, w) => `<div class="stap ${veld === 'kg' ? 'zwaar' : ''}"><button data-doe="tStap" data-v="${veld}" data-d="-1" aria-label="Minder ${naam}">−</button><label>${veld === 'kg' ? (o.eigen ? 'extra gewicht (kg)' : 'kilo') : 'herhalingen'}<input id="t${veld}" inputmode="${veld === 'kg' ? 'decimal' : 'numeric'}" autocomplete="off" placeholder="–" value="${w === null ? '' : getal(w)}"></label><button data-doe="tStap" data-v="${veld}" data-d="1" aria-label="Meer ${naam}">+</button></div>`;
+  const regelaar = (veld, naam, w) => `<div class="stap ${veld === 'kg' ? 'zwaar' + (zwaarder() ? ' voorstel' : '') : ''}"><button data-doe="tStap" data-v="${veld}" data-d="-1" aria-label="Minder ${naam}">−</button><label>${veld === 'kg' ? `<span id="tkgnaam">${kgNaam()}</span>` : 'herhalingen'}<input id="t${veld}" inputmode="${veld === 'kg' ? 'decimal' : 'numeric'}" autocomplete="off" placeholder="–" value="${w === null ? '' : getal(w)}"></label><button data-doe="tStap" data-v="${veld}" data-d="1" aria-label="Meer ${naam}">+</button></div>`;
   return `<div class="top"><div class="rij"><span class="mut" id="waar">${esc(t.naam)}, ${t.nu + 1} van ${t.items.length}</span><span class="rust" id="rust" role="timer" aria-label="Rusttimer" hidden><i></i><b></b></span><span class="acties"><button class="link" data-doe="tMenu" aria-label="Meer keuzes" aria-expanded="${trainMenu === 'menu'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button><button class="link" data-doe="tStop">Stoppen</button></span></div>
     ${trainMenu === 'menu' ? menuBlok() : ''}<h1 class="oefening ${o.naam.length > 16 ? 'lang' : o.naam.length > 11 ? 'middel' : ''}">${esc(o.naam)}</h1><div class="rij onder8 vorige"><p class="mut">${vorige ? `Vorige keer: <b>${vorigeTekst(vorige, it.oefening)}</b>` : eersteKeer}</p>${groepKnop()}</div>
     <div class="balk">${t.items.map((x, i) => `<button data-doe="tOefening" data-w="${i}" aria-label="${esc(G.oefeningen[x.oefening].naam)}${x.over ? ', overgeslagen' : helemaalKlaar(x) ? ', klaar' : ''}" class="${i === t.nu ? 'nu' : x.over ? 'over' : helemaalKlaar(x) ? 'af' : ''}"><i></i></button>`).join('')}</div></div>
@@ -104,6 +104,20 @@ function setScherm() {
       <div class="rij mut doel"><span>Doel: ${it.doel.sets} × ${reps(it.doel.reps)}</span><span><button class="link" data-doe="tMin" ${it.sets.length < 2 ? 'disabled' : ''} aria-label="Set ${t.set + 1} verwijderen">${zekerSet === t.set ? 'Zeker?' : '− set ' + (t.set + 1)}</button><button class="link" data-doe="tPlus" ${it.sets.length > 11 ? 'disabled' : ''} aria-label="Set toevoegen">+ set</button></span></div>
       ${regelaar('kg', 'gewicht', s.kg)}${regelaar('reps', 'herhalingen', s.reps)}
       ${hoofdknop}${s.klaar ? `<button class="alt" data-doe="tOngedaan">Set ${t.set + 1} niet gedaan</button>` : ''}${alles ? '' : overslaKnop()}${!s.klaar && volgende >= 0 ? `<p class="mut hierna">Hierna: ${esc(G.oefeningen[t.items[volgende].oefening].naam)}</p>` : ''}</div>`}${trainMenu === 'groep' && groepNu() ? groepBlad() : ''}`;
+}
+
+// Voorstel om zwaarder te gaan. Haalde je de vorige keer in alle sets je herhalingen, dan noemt de app de volgende stap uit je gewichtenreeks.
+// Het voorstel staat boven het gewicht tot je de eerste set van de oefening afvinkt of zelf een ander gewicht kiest. Eén tik op plus neemt het over.
+function zwaarder() {
+  const it = nuOefening(), s = nuSet(), toen = vorigeKeer(it.oefening), v = toen[G.bezig.set] || toen.at(-1);
+  if (it.over || !it.doel.reps || !v || toen.length < it.doel.sets || it.sets.some(x => x.klaar) || !toen.every(x => x.reps >= it.doel.reps) || !(s.kg > 0) || s.kg !== v.kg) return null;
+  const n = volgendGewicht(reeksVan(it.oefening), s.kg, 1);
+  return n > s.kg ? n : null;
+}
+// De tekst boven het gewicht: de eenheid, of het voorstel.
+function kgNaam() {
+  const n = zwaarder(), eigen = G.oefeningen[nuOefening().oefening].eigen;
+  return n ? `<b>probeer ${eigen ? '+' : ''}${getal(n)} kilo</b>` : eigen ? 'extra gewicht (kg)' : 'kilo';
 }
 
 // Kleine knop onder de hoofdknop. Is de oefening al helemaal klaar, dan valt er niets over te slaan.
@@ -320,8 +334,12 @@ function trainInvoer(e) {
   const t = e.target;
   if (t.id !== 'tkg' && t.id !== 'treps') return;
   const n = leesGetal(t.value);
-  if (t.id === 'tkg') zetGewicht(n === undefined ? null : Math.round(n * 100) / 100);
-  else nuSet().reps = n >= 1 ? Math.min(200, Math.round(n)) : null;
+  if (t.id === 'tkg') {
+    zetGewicht(n === undefined ? null : Math.round(n * 100) / 100);
+    // Typ je zelf een ander gewicht, dan verdwijnt het voorstel.
+    $('#tkgnaam').innerHTML = kgNaam();
+    t.closest('.stap').classList.toggle('voorstel', !!zwaarder());
+  } else nuSet().reps = n >= 1 ? Math.min(200, Math.round(n)) : null;
   document.querySelectorAll('.sets b').forEach((b, i) => b.textContent = setTekst(nuOefening().sets[i], nuOefening().oefening));
   pasMaten();
   bewaarGegevens();
