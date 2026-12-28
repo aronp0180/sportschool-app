@@ -74,7 +74,7 @@ function schemaScherm() {
     ${accountsAan && A.uid ? '<button class="alt" data-doe="vOpen">Uit je groep</button>' : ''}
     <div class="rij kop"><h2>Mijn schema's</h2>${G.schemas.length ? `<button class="link" data-doe="sOpruimen">${opruimen ? 'Klaar' : 'Weghalen'}</button>` : ''}</div>
     ${G.schemas.map(x => { const open = veegOpen === x.id; return `<div class="veeg${open ? ' open' : ''}" data-veeg="${esc(x.id)}"><button class="veegweg" data-doe="sVeegWeg" data-w="${esc(x.id)}" ${open ? '' : 'tabindex="-1" aria-hidden="true"'}>Verwijder</button>
-      <div class="item rij"><div><b class="lid">${esc(x.naam)}</b><p class="mut">${x.items.map(i => esc(G.oefeningen[i.oefening].naam)).join(', ') || 'Nog geen oefeningen'}</p>${deelTekst(x)}</div>
+      <div class="item rij"><div><b class="lid">${esc(x.naam)}</b><p class="mut">${x.items.map(i => esc(G.oefeningen[i.oefening].naam)).join(', ') || 'Nog geen oefeningen'}</p></div>
       ${opruimen ? `<button class="alt klein rood" data-doe="sWeg" data-w="${esc(x.id)}" aria-label="${esc(x.naam)} verwijderen">${zekerSchema === x.id ? 'Zeker?' : 'Verwijder'}</button>` : `<button class="alt klein" data-doe="open" data-w="${esc(x.id)}">Aanpassen</button>`}</div></div>`; }).join('') || '<p class="mut">Je hebt nog geen schema.</p>'}
     ${G.schemas.length && !opruimen ? '<p class="mut klein13">Veeg een schema naar links om het weg te halen.</p>' : ''}</div>`;
 }
@@ -105,9 +105,8 @@ function haalSchemaWeg(id) {
   setTimeout(() => { if (!document.activeElement?.matches('input,textarea,select')) teken(); }, 220);
 }
 
-// Laat per schema zien wie het ziet. Zonder groep is er niets te delen.
+// De schakelaar voor delen, bij Aanpassen. Zonder groep is er niets te delen.
 const deelMet = () => { const n = mijnVrienden().length; return [...(n ? [n === 1 ? esc(mijnVrienden()[0].naam) : n + ' groepen'] : []), ...(G.algemeen ? ['Iedereen'] : [])].join(' en '); };
-const deelTekst = s => A.uid && mijnGroepen().length && s.items.length ? `<p class="deelt ${s.prive ? 'mut' : ''}">${s.prive ? 'Alleen voor jou' : `Gedeeld met ${deelMet()}`}</p>` : '';
 const deelKnop = s => A.uid && mijnGroepen().length ? `<button class="rij deelknop" role="switch" aria-checked="${!s.prive}" data-doe="vDeel"><span>Delen met ${deelMet()}<small class="mut">Anderen kunnen dit schema overnemen, zonder je gewichten.</small></span><i></i></button>` : '';
 
 function bewerkScherm(s) {
