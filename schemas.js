@@ -115,9 +115,9 @@ function haalSchemaWeg(id) {
   setTimeout(() => { if (!document.activeElement?.matches('input,textarea,select')) teken(); }, 220);
 }
 
-// De schakelaar voor delen, bij Aanpassen. Zonder groep is er niets te delen.
+// Het vinkje om een schema niet te delen, bij Aanpassen. Zonder groep is er niets te delen.
 const deelMet = () => { const n = mijnVrienden().length; return [...(n ? [n === 1 ? esc(mijnVrienden()[0].naam) : n + ' groepen'] : []), ...(G.algemeen ? ['Iedereen'] : [])].join(' en '); };
-const deelKnop = s => A.uid && mijnGroepen().length ? `<button class="rij deelknop" role="switch" aria-checked="${!s.prive}" data-doe="vDeel"><span>Delen met ${deelMet()}<small class="mut">Anderen kunnen dit schema overnemen, zonder je gewichten.</small></span><i></i></button>` : '';
+const priveVink = s => A.uid && mijnGroepen().length ? `<button class="rij deelknop" role="checkbox" aria-checked="${!!s.prive}" data-doe="vPrive"><span>Schema privé houden<small class="mut">${s.prive ? 'Alleen jij ziet dit schema.' : `Nu zichtbaar voor ${deelMet()}, zonder je gewichten.`}</small></span><svg class="vink" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>` : '';
 
 function bewerkScherm(s) {
   const teller = (i, veld, w, naam) => `<span class="teller"><button data-doe="tel" data-w="${i}" data-v="${veld}" data-d="-1" aria-label="Minder ${naam}">−</button><b>${w}</b><button data-doe="tel" data-w="${i}" data-v="${veld}" data-d="1" aria-label="Meer ${naam}">+</button></span>`;
@@ -128,7 +128,7 @@ function bewerkScherm(s) {
       <div class="drie"><div>${teller(i, 'sets', it.sets, 'sets')}<small>sets</small></div><div>${teller(i, 'reps', reps(it.reps), 'herhalingen')}<small>herhalingen</small></div>
       <label><input class="veld kg" data-kg="${i}" inputmode="decimal" autocomplete="off" placeholder="–" value="${it.kg === undefined ? '' : getal(it.kg)}"><small>${o.eigen ? 'extra kg' : 'start kg'}</small></label></div></div>`; }).join('')}
     <button class="go" data-doe="kies">Oefening toevoegen</button>
-    ${deelKnop(s)}
+    ${priveVink(s)}
     <button class="alt" data-doe="verwijder">${scherm.zeker ? 'Zeker weten? Tik nog een keer' : 'Training verwijderen'}</button></div>`;
 }
 

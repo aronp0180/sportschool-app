@@ -1,5 +1,5 @@
 // Groepen: je deelt per oefening je laatste keer en je record, en je totalen per week. Losse trainingen deel je niet.
-// Al je groepen, ook Iedereen, zien je schema's, behalve die waarbij je delen hebt uitgezet.
+// Al je groepen, ook Iedereen, zien je schema's, behalve die je privé houdt.
 // De code van een groep is ook de plek in de database. Zonder code is een groep niet te vinden.
 const CODETEKENS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // Zonder I, L, O, 0 en 1, want die lijken op elkaar.
 // Je kunt in meer vriendengroepen tegelijk zitten. Daarnaast kun je lid zijn van de algemene groep, met iedereen die dat wil. Die plek is langer dan een code, dus je komt er alleen met de knop.
@@ -216,7 +216,7 @@ function groepScherm() {
     ${A.uid ? '' : '<button class="go" data-doe="aMaak">Account maken</button>'}<button class="${A.uid ? 'go' : 'alt'}" data-doe="aInlog">Inloggen</button></div>`;
   const naam = G.naam ? '' : `<label class="mut">Je naam in de groep<input class="veld" id="gik" maxlength="20" autocomplete="name" value="${esc(groepVeld.ik ?? '')}"></label>`;
   const uit = groepNu(), algemeen = keuzeNu() === 'algemeen';
-  const ziet = `<p class="mut">De groep ziet je naam, je totalen per week en per oefening je record en je laatste keer. Ook je schema's worden gedeeld, zonder gewichten. Dat kun je per schema uitzetten.${algemeen ? ' Iedereen met een account kan lid worden en dit dan zien.' : ''}</p>`;
+  const ziet = `<p class="mut">De groep ziet je naam, je totalen per week en per oefening je record en je laatste keer. Ook je schema's worden gedeeld, zonder gewichten. Wil je dat niet, houd een schema dan privé bij Aanpassen.${algemeen ? ' Iedereen met een account kan lid worden en dit dan zien.' : ''}</p>`;
   const boven = `${uit ? kop(algemeen ? 'Alle gebruikers' : 'Jouw groep', esc(uit.naam)) : kop('', 'Train samen')}<div class="pad wissel">${groepWissel()}</div>`;
   if (!uit && algemeen) return `${boven}<div class="pad">${naam}${fout}<p>Vergelijk jezelf met iedereen die TrainClub gebruikt en ook lid is geworden.</p>
     <button class="go" data-doe="gAlgemeen" ${groepBezig ? 'disabled' : ''}>${groepBezig ? 'Even geduld...' : 'Lid worden'}</button>${ziet}</div>`;
@@ -323,7 +323,7 @@ Object.assign(DOE, {
   vNeem(b) {
     for (const l of vriendenMetSchemas()) for (const s of l.schemas) if (vanWie(l, s) === b.dataset.w) toast(`${neemVanVriend(l, s)} staat bij je schema's`);
   },
-  vDeel() { const s = huidig(); if (s.prive) delete s.prive; else s.prive = true; },
+  vPrive() { const s = huidig(); if (s.prive) delete s.prive; else s.prive = true; },
   gKies(b) { groepKeuze = b.dataset.w; groepMelding = ''; groepFout = false; groepOefening = null; haalGroep(); },
   gAlgemeen() {
     groepKlus(async () => { await zetGroep(ALGEMEEN.id, ALGEMEEN.naam, pakNaam()); toast('Je doet mee met iedereen'); });
