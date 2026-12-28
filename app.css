@@ -314,3 +314,17 @@ nav[hidden]{display:none}
 .metterug{display:grid;grid-template-columns:72px 1fr;gap:8px}.metterug .alt{display:grid;justify-items:center;align-content:center;padding:0;border-radius:32px;font-size:13px;line-height:1.2;color:var(--ink);box-shadow:inset 0 0 0 1px #3a3a40}.metterug .alt:active{background:var(--soft)}
 .metterug svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .item .sets{margin-top:8px}.pas{display:grid;gap:8px;margin-top:12px;scroll-margin:16px}.pas .stap.zwaar input{font-size:64px}.pas .link{padding:0}
+/* Plaatjes en 3D-uitleg bij oefeningen (uitleg.js) */
+.plaat{flex:none;width:44px;height:44px;padding:0;border-radius:12px;overflow:hidden;background:#151517;display:grid;place-items:center}
+.plaat img{width:100%;height:100%;object-fit:cover;display:block}.plaat svg{width:24px;fill:#3a3a40}
+.plaat.groot{float:right;width:76px;height:76px;border-radius:16px;margin:4px 0 0 10px}.vorige{clear:both}
+.item.kr{display:flex;align-items:center;padding:0}.item.kr .keuze{flex:1;padding:14px 0}.item.kr .plaat{margin:7px 10px 7px 0}
+.uitlegblad{max-height:94%}.uitlegblad b{font-weight:800;font-size:21px;line-height:1.2}
+.beeld3d{position:relative;height:min(108vw,440px,62vh);border-radius:20px;overflow:hidden;background:#0b0b0c;margin-top:8px}
+.beeld3d>p{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
+.beeld3d canvas{width:100%;height:100%;display:block;opacity:0;transition:opacity .3s;touch-action:none}.beeld3d canvas.er{opacity:1}
+#uitlegtekst{position:absolute;right:10px;bottom:10px;min-height:44px;padding:0 16px;border-radius:22px;background:#2a2a2fe6;color:var(--ink);font-size:15px;font-weight:600}
+#uitlegtekst[aria-expanded=true]{background:var(--ink);color:#000}
+.metekst .beeld3d{height:min(72vw,300px,36vh)}
+#uitlegwoorden{padding:4px 0 8px}#uitlegwoorden h3{font:600 15px/1.3 Geist,sans-serif;color:var(--mark);margin:16px 0 3px}
+#uitlegwoorden ul{margin:0;padding-left:18px;display:grid;gap:4px}#uitlegwoorden li::marker{color:var(--mut)}

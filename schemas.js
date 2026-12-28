@@ -123,7 +123,7 @@ function bewerkScherm(s) {
   const teller = (i, veld, w, naam) => `<span class="teller"><button data-doe="tel" data-w="${i}" data-v="${veld}" data-d="-1" aria-label="Minder ${naam}">−</button><b>${w}</b><button data-doe="tel" data-w="${i}" data-v="${veld}" data-d="1" aria-label="Meer ${naam}">+</button></span>`;
   return `<div class="top"><div class="rij"><span class="mut">Training</span><button class="link" data-doe="terug">Klaar</button></div><h1 id="titel">${esc(s.naam)}</h1></div><div class="pad">
     <label class="mut">Naam van de training<input class="veld" id="naam" value="${esc(s.naam)}" maxlength="30" autocomplete="off"></label>
-    ${s.items.map((it, i) => { const o = G.oefeningen[it.oefening]; return `<div class="item oefrij"><div class="rij"><input class="veld naam" data-naam="${i}" aria-label="Naam van oefening ${i + 1}" value="${esc(o.naam)}" maxlength="40" autocomplete="off">
+    ${s.items.map((it, i) => { const o = G.oefeningen[it.oefening]; return `<div class="item oefrij"><div class="rij">${uPlaat(it.oefening)}<input class="veld naam" data-naam="${i}" aria-label="Naam van oefening ${i + 1}" value="${esc(o.naam)}" maxlength="40" autocomplete="off">
       <span class="teller"><button class="greep" data-doe="greep" data-w="${i}" ${s.items.length > 1 ? '' : 'disabled'} aria-label="${esc(o.naam)} verslepen, of verplaats met de pijltjestoetsen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12M6 12h12M6 16h12"/></svg></button><button data-doe="weg" data-w="${i}" aria-label="${esc(o.naam)} verwijderen">×</button></span></div>
       <div class="drie"><div>${teller(i, 'sets', it.sets, 'sets')}<small>sets</small></div><div>${teller(i, 'reps', reps(it.reps), 'herhalingen')}<small>herhalingen</small></div>
       <label><input class="veld kg" data-kg="${i}" inputmode="decimal" autocomplete="off" placeholder="–" value="${it.kg === undefined ? '' : getal(it.kg)}"><small>${o.eigen ? 'extra kg' : 'start kg'}</small></label></div></div>`; }).join('')}
@@ -150,7 +150,7 @@ function kiesLijst(s, voeg = 'voegtoe', eigen = 'eigen') {
   const raak = tekst => { const t = metAaneen(tekst); return woorden.every(w => t.includes(w)); };
   // Bij zoeken staat een treffer in de naam boven een treffer in de extra zoekwoorden.
   const inNaam = alle.filter(o => raak(o.naam)), elders = woorden.length ? alle.filter(o => !inNaam.includes(o) && raak(`${o.naam},${o.groep},${o.zoek}`)) : [];
-  return [...inNaam, ...elders].map((o, i, L) => `${!woorden.length && o.kop !== L[i - 1]?.kop ? `<h2 class="kop">${esc(o.kop)}</h2>` : ''}<button class="item rij keuze" data-doe="${voeg}" data-w="${esc(o.id)}"><span>${esc(o.naam)}</span><span class="mut">${esc(o.groep)}</span></button>`).join('')
+  return [...inNaam, ...elders].map((o, i, L) => `${!woorden.length && o.kop !== L[i - 1]?.kop ? `<h2 class="kop">${esc(o.kop)}</h2>` : ''}<div class="item kr">${uPlaat(o.id)}<button class="rij keuze" data-doe="${voeg}" data-w="${esc(o.id)}"><span>${esc(o.naam)}</span><span class="mut">${esc(o.groep)}</span></button></div>`).join('')
     + (q && !zoekOefening(q) ? `<button class="go onder" data-doe="${eigen}">Voeg "${esc(scherm.zoek.trim())}" toe</button>` : '');
 }
 function kiesScherm(s) {
