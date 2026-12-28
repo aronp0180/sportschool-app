@@ -116,7 +116,7 @@ const STANDAARD = [
     ['Armendag', 'b197 3 15, b176 3 15, b169 3 15, b6 3 15'],
     ['Schouders en buik', 'b136 3 10, b17 3 20, b154 3 20, b130 3 25, b310 3 15, b313 3 20']] }
 ];
-const STSOORTEN = [['full', 'Full body'], ['push', 'Push/pull'], ['split', 'Split'], ['los', 'Los']];
+const STSOORTEN = [['full', 'Full body'], ['push', 'Push/pull'], ['split', 'Split'], ['los', 'Spiergroep']];
 // Losse trainingen per spiergroep, om zelf een split samen te stellen. Ze verwijzen naar een schema hierboven en de hoeveelste training, vanaf 0.
 const STLOS = {
   Borst: 'split-5/0 split-3/0 split-4/0',
