@@ -228,6 +228,10 @@ nav[hidden]{display:none}
 .stip,.lijntje{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.stip{stroke-width:3.4}
 :where(.voordoen g[class],.v-rij,.v-tik,.mee li){animation:13s cubic-bezier(.3,0,.2,1) infinite both}
 .voordoen .v-menu{animation-name:v-menu;transform-origin:172px 190px}.voordoen .v-deel{animation-name:v-deel}.voordoen .v-rol{animation-name:v-rol}.v-rij{fill:var(--mark)}.v-rij.een{animation-name:v-een}.v-rij.twee{animation-name:v-twee}.voordoen .v-voeg{animation-name:v-voeg}.voordoen .v-thuis{animation-name:v-thuis}.voordoen .v-app{animation-name:v-app;transform-origin:166px 98px}
+.voordoen{--een:172px,211px;--twee:166px,143px}.voordoen.streepjes{--een:34px,211px;--twee:108px,143px}.voordoen.streepjes .v-menu{transform-origin:34px 190px}
+/* In Chrome staat Deel er meteen, dus zonder menu en met één tik minder. */
+.voordoen.chrome{--een:169px,28px;--twee:169px,28px;--druk:1}.voordoen.chrome .v-menu{display:none}
+.teken{width:20px;height:20px;vertical-align:-4px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .v-tik{fill:rgba(255,255,255,.25);stroke:#fff;stroke-width:1.5;animation-name:v-tik}
 @keyframes v-menu{0%,11%{opacity:0;transform:scale(.6)}14%,24%{opacity:1;transform:none}27%,to{opacity:0;transform:none}}
 @keyframes v-deel{0%,24%{transform:translateY(200px)}29%,to{transform:none}}
@@ -237,7 +241,7 @@ nav[hidden]{display:none}
 @keyframes v-voeg{0%,47%{transform:translateY(220px)}52%,to{transform:none}}
 @keyframes v-thuis{0%,65%{opacity:0}69%,97%{opacity:1}to{opacity:0}}
 @keyframes v-app{0%,70%{opacity:0;transform:scale(.3)}75%{opacity:1;transform:scale(1.18)}78%,to{opacity:1;transform:none}}
-@keyframes v-tik{0%,3%{opacity:0;transform:translate(150px,170px)}8%{opacity:1;transform:translate(172px,211px)}10%{opacity:1;transform:translate(172px,211px) scale(.7)}12%{opacity:1;transform:translate(172px,211px)}19%{opacity:1;transform:translate(166px,143px)}21%{opacity:1;transform:translate(166px,143px) scale(.7)}23%{opacity:1;transform:translate(166px,143px)}25%,30%{opacity:0;transform:translate(150px,190px)}31%{opacity:1;transform:translate(150px,205px)}38%{opacity:1;transform:translate(150px,153px)}41%{opacity:1;transform:translate(171px,175px)}43%{opacity:1;transform:translate(171px,175px) scale(.7)}45%{opacity:1;transform:translate(171px,175px)}47%,54%{opacity:0;transform:translate(140px,90px)}59%{opacity:1;transform:translate(153px,51px)}61%{opacity:1;transform:translate(153px,51px) scale(.7)}63%{opacity:1;transform:translate(153px,51px)}65%,to{opacity:0;transform:translate(153px,51px)}}
+@keyframes v-tik{0%,3%{opacity:0;transform:translate(150px,170px)}8%{opacity:1;transform:translate(var(--een))}10%{opacity:1;transform:translate(var(--een)) scale(var(--druk,.7))}12%{opacity:1;transform:translate(var(--een))}19%{opacity:1;transform:translate(var(--twee))}21%{opacity:1;transform:translate(var(--twee)) scale(.7)}23%{opacity:1;transform:translate(var(--twee))}25%,30%{opacity:0;transform:translate(150px,190px)}31%{opacity:1;transform:translate(150px,205px)}38%{opacity:1;transform:translate(150px,153px)}41%{opacity:1;transform:translate(171px,175px)}43%{opacity:1;transform:translate(171px,175px) scale(.7)}45%{opacity:1;transform:translate(171px,175px)}47%,54%{opacity:0;transform:translate(140px,90px)}59%{opacity:1;transform:translate(153px,51px)}61%{opacity:1;transform:translate(153px,51px) scale(.7)}63%{opacity:1;transform:translate(153px,51px)}65%,to{opacity:0;transform:translate(153px,51px)}}
 .doe.mee{margin:14px 0 12px}.mee li{padding-top:10px;padding-bottom:10px;opacity:.4;animation-timing-function:linear}
 .mee li:nth-child(1){animation-name:s1}.mee li:nth-child(2){animation-name:s2}.mee li:nth-child(3){animation-name:s3}
 @keyframes s1{0%,24%{opacity:1}27%,98%{opacity:.4}to{opacity:1}}
