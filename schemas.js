@@ -26,6 +26,10 @@ function nieuweGegevens() {
 
 let G = nieuweGegevens();
 let scherm = { open: null, kiezen: false, zoek: '', zeker: false };
+// Schema's weghalen in het overzicht. veegOpen is het schema waarvan de knop Verwijder in beeld is geveegd.
+// opruimen is de stand waarin elke rij een knop Verwijder heeft, voor wie niet veegt.
+let veegOpen = null, veeg = null, veegTik = 0, opruimen = false, zekerSchema = null;
+const VEEG_BREED = 148;
 
 let wachtrij = Promise.resolve();
 function bewaarGegevens() {
@@ -68,9 +72,37 @@ function schemaScherm() {
     ${chatAan ? '<button class="go" data-doe="cOpen">Maak met AI</button>' : ''}
     <button class="${chatAan ? 'alt' : 'go'}" data-doe="nieuw">Zelf een schema maken</button>
     ${accountsAan && A.uid ? '<button class="alt" data-doe="vOpen">Uit je groep</button>' : ''}
-    <h2 class="kop">Mijn schema's</h2>
-    ${G.schemas.map(x => `<div class="item rij"><div><b class="lid">${esc(x.naam)}</b><p class="mut">${x.items.map(i => esc(G.oefeningen[i.oefening].naam)).join(', ') || 'Nog geen oefeningen'}</p>${deelTekst(x)}</div>
-      <button class="alt klein" data-doe="open" data-w="${esc(x.id)}">Aanpassen</button></div>`).join('') || '<p class="mut">Je hebt nog geen schema.</p>'}</div>`;
+    <div class="rij kop"><h2>Mijn schema's</h2>${G.schemas.length ? `<button class="link" data-doe="sOpruimen">${opruimen ? 'Klaar' : 'Weghalen'}</button>` : ''}</div>
+    ${G.schemas.map(x => { const open = veegOpen === x.id; return `<div class="veeg${open ? ' open' : ''}" data-veeg="${esc(x.id)}"><button class="veegweg" data-doe="sVeegWeg" data-w="${esc(x.id)}" ${open ? '' : 'tabindex="-1" aria-hidden="true"'}>Verwijder</button>
+      <div class="item rij"><div><b class="lid">${esc(x.naam)}</b><p class="mut">${x.items.map(i => esc(G.oefeningen[i.oefening].naam)).join(', ') || 'Nog geen oefeningen'}</p>${deelTekst(x)}</div>
+      ${opruimen ? `<button class="alt klein rood" data-doe="sWeg" data-w="${esc(x.id)}" aria-label="${esc(x.naam)} verwijderen">${zekerSchema === x.id ? 'Zeker?' : 'Verwijder'}</button>` : `<button class="alt klein" data-doe="open" data-w="${esc(x.id)}">Aanpassen</button>`}</div></div>`; }).join('') || '<p class="mut">Je hebt nog geen schema.</p>'}
+    ${G.schemas.length && !opruimen ? '<p class="mut klein13">Veeg een schema naar links om het weg te halen.</p>' : ''}</div>`;
+}
+
+// Zet de knop Verwijder van één schema in beeld, of van geen enkel. Zonder het scherm opnieuw te tekenen, zodat het schuiven soepel blijft.
+function zetVeeg(id) {
+  veegOpen = id;
+  for (const rij of document.querySelectorAll('.veeg')) {
+    const open = rij.dataset.veeg === id, knop = rij.querySelector('.veegweg');
+    rij.classList.toggle('open', open);
+    if (open) { knop.removeAttribute('tabindex'); knop.removeAttribute('aria-hidden'); } else { knop.tabIndex = -1; knop.setAttribute('aria-hidden', 'true'); }
+  }
+}
+// Haalt een schema weg. Het is meteen bewaard. De rij klapt eerst dicht, daarna tekent de app het scherm opnieuw.
+// Je trainingen met dit schema blijven in je geschiedenis staan.
+function haalSchemaWeg(id) {
+  const rij = [...document.querySelectorAll('.veeg')].find(r => r.dataset.veeg === id);
+  G.schemas = G.schemas.filter(x => x.id !== id);
+  veegOpen = null; zekerSchema = null;
+  if (!G.schemas.length) opruimen = false;
+  bewaarGegevens();
+  toast('Schema verwijderd');
+  if (!rij || matchMedia('(prefers-reduced-motion: reduce)').matches) return teken();
+  rij.style.height = rij.offsetHeight + 'px';
+  void rij.offsetHeight;   // De browser legt de hoogte vast, zodat het dichtklappen te zien is.
+  rij.classList.add('dicht');
+  rij.style.height = '0';
+  setTimeout(() => { if (!document.activeElement?.matches('input,textarea,select')) teken(); }, 220);
 }
 
 // Laat per schema zien wie het ziet. Zonder groep is er niets te delen.
@@ -138,8 +170,67 @@ const DOE = {
   tel(b) { const it = huidig().items[b.dataset.w], v = b.dataset.v; it[v] = grens(it[v] + +b.dataset.d, v === 'sets' ? 1 : 0, v === 'sets' ? 10 : 50); },
   omhoog(b) { const L = huidig().items, i = +b.dataset.w; L.splice(i - 1, 0, L.splice(i, 1)[0]); },
   weg(b) { huidig().items.splice(b.dataset.w, 1); },
-  verwijder() { if (!scherm.zeker) { scherm.zeker = true; return; } G.schemas = G.schemas.filter(x => x.id !== scherm.open); scherm.open = null; scherm.zeker = false; }
+  verwijder() { if (!scherm.zeker) { scherm.zeker = true; return; } G.schemas = G.schemas.filter(x => x.id !== scherm.open); scherm.open = null; scherm.zeker = false; },
+  sOpruimen() { opruimen = !opruimen; },
+  sVeegWeg(b) { haalSchemaWeg(b.dataset.w); return false; },
+  sWeg(b) { if (zekerSchema !== b.dataset.w) { zekerSchema = b.dataset.w; return; } haalSchemaWeg(b.dataset.w); return false; }
 };
+
+// Vegen: sleep een schema naar links en de knop Verwijder schuift van rechts in beeld. Omhoog en omlaag blijft gewoon scrollen.
+// Zet een rij na het slepen weer vast: open of dicht.
+function veegVast(v, open) {
+  v.rij.classList.remove('sleept');
+  v.knop.style.transform = '';
+  zetVeeg(open ? v.id : null);
+}
+document.addEventListener('pointerdown', e => {
+  if (!e.isPrimary) return;                          // Een tweede vinger doet niet mee.
+  veegTik = 0;                                       // Een nieuwe aanraking: de tik die nu volgt telt gewoon.
+  if (veeg?.sleept) veegVast(veeg, veeg.van);        // Een veeg die nooit is afgemaakt.
+  veeg = null;
+  const rij = e.target.closest?.('.veeg');
+  if (veegOpen && rij?.dataset.veeg !== veegOpen) zetVeeg(null);   // Een tik ergens anders schuift de rij weer dicht.
+  if (!rij || opruimen || (e.pointerType === 'mouse' && e.button)) return;
+  veeg = { rij, knop: rij.querySelector('.veegweg'), opKnop: !!e.target.closest('.veegweg'), id: rij.dataset.veeg, pointer: e.pointerId, x: e.clientX, y: e.clientY, van: veegOpen === rij.dataset.veeg ? -VEEG_BREED : 0, nu: 0, sleept: false };
+});
+document.addEventListener('pointermove', e => {
+  if (!veeg || e.pointerId !== veeg.pointer) return;
+  if (e.pointerType === 'mouse' && !(e.buttons & 1)) return veegKlaar(e);   // De muisknop is buiten het venster losgelaten.
+  const dx = e.clientX - veeg.x, dy = e.clientY - veeg.y;
+  if (!veeg.sleept) {
+    if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { veeg = null; return; }   // Je scrolt.
+    if (Math.abs(dx) < 10) return;
+    veeg.sleept = true;
+    veeg.rij.classList.add('sleept');
+  }
+  veeg.nu = grens(veeg.van + dx, -VEEG_BREED, 0);
+  veeg.knop.style.transform = `translateX(${VEEG_BREED + veeg.nu}px)`;
+});
+function veegKlaar(e) {
+  if (!veeg || e.pointerId !== veeg.pointer) return;
+  const v = veeg, los = e.type === 'pointerup';
+  veeg = null;
+  // Een gewone tik op de open rij schuift hem dicht en drukt verder niets in. Een tik op de rode knop zelf telt wel gewoon.
+  if (!v.sleept) { if (los && veegOpen === v.id && !v.opKnop) { zetVeeg(null); veegTik = Date.now(); } return; }
+  // Breekt de telefoon het vegen af, dan blijft de rij zoals hij was.
+  veegVast(v, los ? v.nu < -VEEG_BREED / 2 : v.van);
+  veegTik = Date.now();
+}
+document.addEventListener('pointerup', veegKlaar);
+document.addEventListener('pointercancel', veegKlaar);
+// Chrome rolt na het vegen in gedachten nog even door en slikt dan de eerstvolgende tik in, juist de tik op Verwijder.
+// Handelt de app de beweging naar opzij zelf af, dan gebeurt dat niet. Omhoog en omlaag blijft van de browser.
+function veegBeweging(e) {
+  if (!veeg || !e.cancelable) return;
+  const t = e.touches[0];
+  if (veeg.sleept || Math.abs(t.clientX - veeg.x) > Math.abs(t.clientY - veeg.y)) e.preventDefault();
+}
+// Alleen de rijen zelf luisteren zo mee, na elke keer tekenen. Dan blijft scrollen in de rest van de app zo vlot als het was.
+function koppelVeeg() {
+  for (const rij of document.querySelectorAll('.veeg')) rij.addEventListener('touchmove', veegBeweging, { passive: false });
+}
+// De tik die de browser meteen na het vegen nog meldt, mag geen knop indrukken.
+document.addEventListener('click', e => { if (Date.now() - veegTik < 400) { veegTik = 0; e.stopPropagation(); e.preventDefault(); } }, true);
 
 // Bewaart wat je typt meteen, zonder het scherm opnieuw te tekenen.
 function schemaInvoer(e) {
