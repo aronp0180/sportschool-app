@@ -255,3 +255,7 @@ nav[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){.veegweg,.veeg.dicht{transition:none}}
 .groepen{display:flex;flex-wrap:wrap;gap:8px}.groepen button{min-width:48px;padding:6px 18px;border-radius:24px;background:var(--soft);color:var(--mut);font-weight:500;overflow-wrap:anywhere}.groepen button[aria-pressed=true]{background:var(--ink);color:var(--on)}
 .blad .groepen{margin:12px 0 18px}.blad .groepen button:not([aria-pressed=true]){background:#000}
+/* De manieren om een schema te maken, in het blad Nieuw schema en op het lege scherm. */
+.optie{width:100%;min-height:76px;display:flex;align-items:center;justify-content:space-between;gap:14px;text-align:left;border-radius:0;border-top:1px solid #2c2c31;padding:12px 0}.optie:active{opacity:.6}
+.blad .opties{margin-top:12px}.optie b{display:block;font-weight:600;font-size:18px}.optie small{display:block;font-size:14px;color:var(--mut)}
+.optie svg{flex:none;width:22px;height:22px;fill:none;stroke:var(--mark);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

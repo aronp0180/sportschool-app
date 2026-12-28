@@ -114,6 +114,7 @@ document.addEventListener('click', e => {
   if (b.dataset.doe !== 'sWeg') zekerSchema = null;
   if (b.dataset.doe !== 'sVeegWeg') veegOpen = null;
   if (b.dataset.doe !== 'sWeg' && b.dataset.doe !== 'sOpruimen') opruimen = false;
+  scherm.nieuw = false;   // Elke tik sluit het blad Nieuw schema. De knop zelf opent het hierna.
   if (b.dataset.doe !== 'aUit') zekerUit = false;
   if (b.dataset.doe !== 'aLeeg') zekerLeeg = false;
   if (b.dataset.doe !== 'gVerlaat') zekerVerlaat = false;
