@@ -66,7 +66,32 @@ function leesVoorstel(lijst) {
   return uit;
 }
 
-// Wat de AI over je mag weten: alleen je schema's, niet je trainingen of je naam.
+// Een korte samenvatting van je laatste 12 weken, zodat de AI een schema kan maken dat bij je past.
+// Zonder je naam, de datums of je lichaamsgewicht. Gaat alleen mee als je dat zelf aanzet (A.aiTrainingen).
+function mijnTrainingen() {
+  const dagen = (van, tot) => Math.round((dagVan(tot) - dagVan(van)) / 864e5), alles = opDatum(), eind = alles.at(-1)?.datum;
+  if (!eind) return '';
+  const lijst = alles.filter(t => dagen(t.datum, eind) < 84), maand = lijst.filter(t => dagen(t.datum, eind) < 28), nu = dagSleutel(new Date());
+  const weken = l => Math.max(1, Math.ceil((dagen(l[0].datum, eind) + 1) / 7)), geleden = d => { const n = Math.max(0, dagen(d, nu)); return n > 13 ? `${Math.round(n / 7)} weken geleden` : n > 1 ? `${n} dagen geleden` : n ? 'gisteren' : 'vandaag'; };
+  const tel = l => { const m = new Map(); for (const [k, n] of l) m.set(k, (m.get(k) || 0) + n); return [...m].sort((a, b) => b[1] - a[1]); };
+  const minuten = lijst.map(t => t.minuten).filter(n => n > 0).sort((a, b) => a - b);
+  const namen = tel(lijst.map(t => [t.naam, 1])).slice(0, 8), groepen = tel(maand.flatMap(t => t.oefeningen.map(o => [G.oefeningen[o.oefening].groep, o.sets.length])));
+  const vaakst = tel(lijst.flatMap(t => [...new Set(t.oefeningen.map(o => o.oefening))].map(id => [id, 1]))).slice(0, 30);
+  return [
+    `${lijst.length} in ${weken(lijst)} weken, dus ${getal(Math.round(lijst.length / weken(lijst) * 2) / 2)} per week, laatste ${geleden(eind)}${minuten.length ? `, meestal ${minuten[minuten.length >> 1]} minuten` : ''}`,
+    `Gedaan: ${namen.map(([n, x]) => `${n} ${x}x`).join(', ')}`,
+    `Sets per week per spiergroep: ${groepen.map(([g, n]) => `${g} ${Math.round(n / weken(maand))}`).join(', ')}`,
+    ...vaakst.map(([id, x]) => {
+      const v = verloop(id).filter(p => dagen(p.datum, eind) < 84), best = v.reduce((b, p) => beterDan(p, b) ? p : b, null), laatst = v.at(-1), stil = v.length - 1 - v.indexOf(best), set = p => vorigeTekst(p, id);
+      return `${VAST.has(id) ? id + ' ' : ''}${G.oefeningen[id].naam}: ${x}x, ${x > 1 ? `eerst ${set(v[0])}, ` : ''}laatst ${set(laatst)}, ${geleden(laatst.datum)}${stil ? `, beste ${set(best)}` : ''}${stil > 3 ? `, al ${stil} keer niet beter` : x > 2 && beterDan(laatst, v[0]) ? ', gaat vooruit' : ''}`;
+    })
+  ].join('\n').slice(0, 3000);
+}
+// Wat de AI over je mag weten: je schema's en, als je dat aanzet, je trainingen. Samen hooguit 6000 tekens.
+function mijnGegevens() {
+  const t = A.aiTrainingen ? mijnTrainingen() : '';
+  return t ? `${mijnSchemas().slice(0, 2900) || 'geen'}\n\nTrainingen van de gebruiker, met per oefening de zwaarste set:\n${t}` : mijnSchemas();
+}
 const mijnSchemas = () => G.schemas.filter(s => s.items.length).map(s => `${s.naam}: ${s.items.map(i => `${VAST.has(i.oefening) ? i.oefening + ' ' : ''}${G.oefeningen[i.oefening].naam} ${i.sets}x${i.reps}`).join(', ')}`).join('\n').slice(0, 6000);
 // De AI heeft geen geheugen. Daarom gaan de laatste berichten en voorstellen steeds mee.
 function chatBerichten() {
@@ -89,7 +114,7 @@ async function stuurChat(klaargezet) {
   tekenChat(true);
   try {
     const token = await geldigToken();
-    const r = await fetch(AI_ADRES, { method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(60000), headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ berichten: chatBerichten(), schemas: mijnSchemas() || undefined }) });
+    const r = await fetch(AI_ADRES, { method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(60000), headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ berichten: chatBerichten(), schemas: mijnGegevens() || undefined }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new AccountFout(CHATFOUT[d.fout] || 'De AI is nu niet bereikbaar. Probeer het straks nog eens.');
     const voorstel = leesVoorstel(d.schema), antwoord = String(d.antwoord || '').trim().slice(0, 3000);
@@ -117,7 +142,8 @@ function vragenBlok() {
 }
 const chatBegin = () => `<p class="mut">Typ je wens, plak je eigen schema of stel een vraag over trainen. Bijvoorbeeld: bench 4x8, incline 3x10, dan triceps.</p>
     <button class="alt" data-doe="cVragen">Help me kiezen</button>
-    <p class="mut klein13">Je berichten en schema's gaan naar Google Gemini. De AI kan fouten maken. Deel geen medische gegevens. Vanaf 18 jaar.</p>`;
+    ${G.trainingen.length ? `<button class="rij deelknop" role="switch" aria-checked="${!!A.aiTrainingen}" data-doe="cTrainingen"><span>Mijn trainingen gebruiken<small class="mut">De AI ziet dan je oefeningen, sets en gewichten.</small></span><i></i></button>` : ''}
+    <p class="mut klein13">Je berichten${A.aiTrainingen && G.trainingen.length ? ", schema's en een samenvatting van je trainingen" : " en schema's"} gaan naar Google Gemini. De AI kan fouten maken. Deel geen medische gegevens. Vanaf 18 jaar.</p>`;
 const gesprek = () => (chat.vragen ? vragenBlok() : chat.regels.length ? '' : chatBegin())
   + chat.regels.map((r, i) => `<div class="bel ${r.van}"><span class="lees">${r.van === 'ik' ? 'Jij' : 'AI'}: </span>${esc(r.kort || r.tekst)}</div>${r.voorstel ? voorstelBlok(r, i) : ''}`).join('')
   + (chat.bezig ? '<div class="bel ai mut">Even denken...</div>' : '')
@@ -157,6 +183,8 @@ Object.assign(DOE, {
   cVragen() { chat.vragen = { stap: 0, antw: {} }; tekenChat(true); return false; },
   cAntwoord(b) { beantwoord(b.dataset.w); return false; },
   cEigen() { $('#ctekst').focus(); return false; },
+  // Staat uit tot je het zelf aanzet. De keuze hoort bij je account op dit toestel.
+  cTrainingen(b) { A.aiTrainingen = !A.aiTrainingen; bewaarAccount().catch(() => {}); tekenChat(); $('[data-doe=cTrainingen]')?.focus(); return false; },
   cVorige() { if (chat.vragen.stap) chat.vragen.stap--; else chat.vragen = null; tekenChat(true); return false; },
   cOpnieuw() { stuurChat(); return false; },
   cBewaar(b) {
