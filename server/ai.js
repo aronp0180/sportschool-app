@@ -2,10 +2,8 @@
 // Controleert wie er vraagt, telt de vragen en stuurt ze door naar de AI. Gesprekken worden hier niet bewaard.
 // Nodig in de instellingen van de Worker: een geheim met de naam GEMINI_SLEUTEL en een D1-database met de naam DB.
 // Zet de sleutel nooit in dit bestand, want de code is openbaar.
-// De adressen waar de app op mag staan: het eigen domein en het oude adres bij GitHub.
-const ADRESSEN = ['https://thetrainclub.nl', 'https://aronp0180.github.io'];
-// Hier haalt de worker de oefeningen en de opdracht op. GitHub stuurt dit adres na de overstap vanzelf door naar het eigen domein.
-const BRON = 'https://aronp0180.github.io/sportschool-app/', PROJECT = 'gym-app-6424d';
+// Het adres van de app. Alleen de app op dit adres mag vragen stellen. De worker haalt er ook de oefeningen en de opdracht op.
+const APP = 'https://thetrainclub.nl', PROJECT = 'gym-app-6424d';
 const MODEL = 'gemini-3.5-flash-lite';
 const PRIJS_IN = 0.30, PRIJS_OUD = 0.03, PRIJS_UIT = 2.50;   // Dollar per miljoen tokens (stukjes tekst). Oud = tekst die Google nog van een vorige vraag had. Controleer dit als je MODEL verandert.
 const MAX_PER_MAAND = 25;                  // Dollar per maand, voor iedereen samen. Daarna stopt de chat tot de volgende maand.
@@ -68,7 +66,7 @@ const rekenAf = (db, maand, kosten) => db.prepare("UPDATE teller SET n = n + ?1 
 let oefeningen = { tot: 0, lijst: [] };
 async function haalOefeningen() {
   if (oefeningen.tot > Date.now()) return oefeningen.lijst;
-  const r = await fetch(BRON + 'oefeningen.js');
+  const r = await fetch(APP + '/oefeningen.js');
   const lijst = r.ok ? [...(await r.text()).matchAll(/\[["'](b\d+)["'], (?:'((?:[^'\\]|\\.)*)'|"([^"]*)"), '([^']+)', '([^']*)', (\d)/g)]
     .map(([, id, a, b, groep, reeks, eigen]) => ({ id, naam: (a || b).replace(/\\(.)/g, '$1'), groep, reeks, eigen: eigen === '1' })) : [];
   if (!lijst.length) throw new Fout(503, 'storing');
@@ -101,7 +99,7 @@ function leesVraag(v) {
 let opdracht = { tot: 0, tekst: '' };
 async function haalOpdracht() {
   if (opdracht.tot > Date.now()) return opdracht.tekst;
-  const r = await fetch(BRON + 'server/opdracht.txt').catch(() => null), t = r?.ok ? await r.text() : '';
+  const r = await fetch(APP + '/server/opdracht.txt').catch(() => null), t = r?.ok ? await r.text() : '';
   if (t.length > 1000) opdracht = { tot: Date.now() + 300e3, tekst: t };
   if (!opdracht.tekst) throw new Fout(503, 'storing');
   return opdracht.tekst;
@@ -150,8 +148,7 @@ async function vraagAi(env, maand, { berichten, schemas }) {
 
 export default {
   async fetch(verzoek, env) {
-    const van = verzoek.headers.get('Origin');
-    const koppen = { 'Access-Control-Allow-Origin': ADRESSEN.includes(van) ? van : ADRESSEN[0], 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Max-Age': '86400', Vary: 'Origin', 'Cache-Control': 'no-store' };
+    const koppen = { 'Access-Control-Allow-Origin': APP, 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Max-Age': '86400', Vary: 'Origin', 'Cache-Control': 'no-store' };
     if (verzoek.method === 'OPTIONS') return new Response(null, { status: 204, headers: koppen });
     try {
       if (verzoek.method !== 'POST') throw new Fout(405, 'vraag');
