@@ -32,7 +32,7 @@ function bewaarGegevens() {
   // Lukte het lezen niet, overschrijf dan nooit wat er al staat.
   if (opslagFout) { toast('Opslaan is niet gelukt'); return Promise.resolve(false); }
   const kopie = JSON.parse(JSON.stringify(G));
-  wachtrij = wachtrij.then(() => opslag.schrijf('gegevens', kopie)).then(() => { onlineStraks(); accountStraks(); return true; }, () => {
+  wachtrij = wachtrij.then(() => opslag.schrijf('gegevens', kopie)).then(() => { accountStraks(); return true; }, () => {
     // Lukt bewaren op de telefoon niet, dan gaat het wel alvast naar je account.
     if (!opslag.oud) { toast('Opslaan is niet gelukt'); accountStraks(); }
     return false;

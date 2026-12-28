@@ -26,7 +26,7 @@ const opslagScherm = () => `<div class="top"><h1>Opslaan lukt niet</h1></div><di
 
 let vorigScherm = '';
 function tekenScherm() {
-  const nu = [tab, scherm.open, scherm.kiezen, scherm.chat, scherm.groep, G.bezig?.nu, G.bezig?.afronden, trainMenu === 'kies', trainMenu === 'reeks', !!klaar, instellen, !!botsing, accScherm, groepNu()?.id, keuzeNu(), A.uid, moetInloggen(), moetNaam()].join(), hoogte = $('#main').scrollTop;
+  const nu = [tab, scherm.open, scherm.kiezen, scherm.chat, scherm.groep, G.bezig?.nu, G.bezig?.afronden, trainMenu === 'kies', trainMenu === 'reeks', !!klaar, accScherm, groepNu()?.id, keuzeNu(), A.uid, moetInloggen(), moetNaam()].join(), hoogte = $('#main').scrollTop;
   $('#main').innerHTML = (opslagFout ? opslagScherm() : moetInloggen() ? startInlogScherm() : moetNaam() ? naamScherm() : schermen[tab]()) + tipBlad();
   $('#nav').hidden = opslagFout || moetInloggen() || moetNaam();
   $('#nieuw').innerHTML = nieuwBalk();
@@ -60,7 +60,7 @@ async function vernieuw() {
       if (!dienst) throw 0;
       await dienst.update();
       const sw = dienst.installing || dienst.waiting;
-      if (!sw) { toast('Je hebt al de nieuwste versie'); vernieuwt = false; onlineKijk(); return; }
+      if (!sw) { toast('Je hebt al de nieuwste versie'); vernieuwt = false; accountKijk(); return; }
       await new Promise((ok, fout) => {
         const kijk = () => sw.state === 'activated' ? ok() : sw.state === 'redundant' && fout();
         sw.addEventListener('statechange', kijk);
@@ -108,8 +108,6 @@ document.addEventListener('click', e => {
   if (b.dataset.doe !== 'tMin') zekerSet = null;
   if (b.dataset.doe !== 'dVerwijder') zekerVerwijder = null;
   if (b.dataset.doe !== 'oWis') zekerWis = false;
-  if (b.dataset.doe !== 'oTerug') zekerTerug = false;
-  if (b.dataset.doe !== 'oHoud') zekerHoud = false;
   if (b.dataset.doe !== 'aUit') zekerUit = false;
   if (b.dataset.doe !== 'aLeeg') zekerLeeg = false;
   if (b.dataset.doe !== 'gVerlaat') zekerVerlaat = false;
@@ -138,20 +136,17 @@ document.addEventListener('change', e => {
 
 (async () => {
   try {
-    const bewaard = await opslag.leesAlles(['gegevens', 'online', 'account', 'groep']);
+    const bewaard = await opslag.leesAlles(['gegevens', 'account', 'groep']);
     G = bewaard.gegevens || G;
-    online = bewaard.online || {};
     A = accountsAan && bewaard.account || {};
     // Zijn de trainingen weg maar het account niet, haal dan alles opnieuw op.
     if (A.uid && !bewaard.gegevens) A = { uid: A.uid, email: A.email, vernieuw: A.vernieuw, bekend: {} };
     groepStanden = bewaard.groep || {};
     if (groepStanden.leden) groepStanden = {};   // Zo bewaarde een oudere versie het.
-    onlineStand = 'bezig';
   } catch { opslagFout = true; }
   teken();
   welkom();
   tipVanzelf();
-  onlineKijk();
   await terugVanGoogle();
   accountKijk();
   document.fonts?.ready.then(pasMaten);

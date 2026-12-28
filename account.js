@@ -11,7 +11,7 @@ let sessie = 0;                  // Verandert bij in- en uitloggen, zodat oud we
 let accStand = 'bezig', accFout = '', accLoopt = false, accNogEens = false, accTimer, accDicht = false;
 let accScherm = null;            // null, 'inlog', 'maak', 'vergeten', 'anders' of 'weg'
 let accVeld = { email: '', ww: '' }, accMelding = '', accBezig = false, accNieuw = null, privacyOpen = false;
-let zekerUit = false, zekerLeeg = false, zekerWegG = false;
+let zekerUit = false, zekerLeeg = false, zekerWegG = false, zekerWis = false;
 
 class AccountFout extends Error {}
 const FOUTEN = {
@@ -252,8 +252,6 @@ async function accountNu() {
       if (opslag.oud) break;
       try { await zetVerschil(); }
       catch (e) { if (poging < 3 && ['FAILED_PRECONDITION', 'ALREADY_EXISTS', 'ABORTED'].includes(e.code)) continue; throw e; }
-      // Alles staat in je account. De oude opslag op GitHub blijft daar staan, maar wordt niet meer bijgewerkt.
-      if (online.sleutel) { online = {}; botsing = null; await opslag.schrijf('online', {}); }
       A.laatst = Date.now();
       // Is er niets veranderd, dan hoeft de telefoon niet alles opnieuw te bewaren. Dat gebeurt anders bij elke blik op de app.
       if (kwijt || A.vanaf !== vanaf) await bewaarOfDoor();
@@ -279,6 +277,7 @@ function zetAccStand(stand, fout = '') {
   if (anders && stand === 'fout' && !G.bezig && !isDruk()) teken();
 }
 function accTekst() {
+  if (!A.uid) return 'Je trainingen staan alleen op dit apparaat.';
   if (A.verlopen) return 'Log opnieuw in om verder online op te slaan.';
   if (accStand === 'fout') return accFout;
   if (accStand === 'wacht') return 'Staat op je telefoon. Gaat vanzelf online zodra het lukt.';
@@ -303,17 +302,24 @@ function kopieBlok() {
   return `<h2>Kopie</h2><p class="mut">Bewaar af en toe zelf een bestand met al je trainingen, bijvoorbeeld in iCloud Drive of Google Drive.</p>
     <button class="alt" data-doe="kBewaar">Kopie bewaren</button>`;
 }
+// De tekst van zo'n kopie: alles behalve een training die nog loopt.
+function kopieTekst() {
+  const { bezig, gewist, ...rest } = G;
+  return JSON.stringify({ app: 'trainingslog', versie: 1, gegevens: rest }, null, 1);
+}
+function wisBlok() {
+  const n = G.trainingen.length;
+  return n ? `<h2>Testtrainingen wissen</h2><p class="mut">Wist alle opgeslagen trainingen (${n}). Je schema's en oefeningen blijven staan.</p>
+    <button class="alt" data-doe="oWis">${zekerWis ? 'Zeker weten? Tik nog een keer' : 'Alle trainingen wissen'}</button>` : '';
+}
 
 // Het accountscherm open je met de knop rechtsboven op Trainen en Dashboard.
 let vanTab = 'trainen';
 const accountKnop = () => '<button class="rond" data-tab="account" aria-label="Account en instellingen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.6-4 3.6-6 7.5-6s6.9 2 7.5 6"/></svg></button>';
 function accountPagina() {
   if (accScherm) return accountScherm();
-  if (instellen) return instelScherm();
-  // Zonder Firebase, of zolang de oude opslag op GitHub nog in gebruik is, blijft dat blok staan.
-  const metGithub = !A.uid && (!accountsAan || online.sleutel);
   return `<div class="top"><div class="rij"><span class="mut">Account</span><button class="link" data-tab="${vanTab}">Terug</button></div><h1 class="wie">${esc(G.naam || 'Instellingen')}</h1></div>
-    <div class="pad">${accountsAan ? accountBlok() : ''}${metGithub ? onlineBlok() : ''}
+    <div class="pad">${accountsAan ? accountBlok() : ''}
       <label class="mut">Je naam<input class="veld" id="ikben" value="${esc(G.naam || '')}" maxlength="30" autocomplete="name"></label>
       ${kopieBlok()}<h2>App</h2><button class="alt" id="ververs">App vernieuwen</button>${wisBlok()}
       ${A.uid ? '<button class="alt ruim" data-doe="aWeg">Account verwijderen</button>' : ''}</div>`;
@@ -375,12 +381,10 @@ async function koppel(nieuw) {
   sessie++;
   if (!A.uid) tab = 'trainen';
   G = nieuweGegevens();
-  online = {}; botsing = null;   // De oude opslag op GitHub stopt hier, zodat die niet leeg wordt overschreven.
   groepStanden = {}; groepKeuze = null;
   A = { ...nieuw, bekend: {} };
   accNieuw = null; accScherm = null; accVeld = { email: '', ww: '' }; accMelding = ''; accStand = 'bezig'; accFout = ''; zekerLeeg = false; klaar = null;
   await bewaarAccount();
-  await opslag.schrijf('online', {});
   toast('Je bent ingelogd');
   teken();
   accountNu();
@@ -514,7 +518,7 @@ Object.assign(DOE, {
     return false;
   },
   kBewaar() {
-    const naam = `trainclub-${dagSleutel(new Date())}.json`, bestand = new File([onlineTekst()], naam, { type: 'application/json' });
+    const naam = `trainclub-${dagSleutel(new Date())}.json`, bestand = new File([kopieTekst()], naam, { type: 'application/json' });
     if (/iPhone|iPad|Android/.test(navigator.userAgent) && navigator.canShare?.({ files: [bestand] })) navigator.share({ files: [bestand] }).catch(e => { if (e.name !== 'AbortError') toast('Bewaren is niet gelukt'); });
     else {
       const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(bestand), download: naam });
@@ -522,7 +526,8 @@ Object.assign(DOE, {
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     }
     return false;
-  }
+  },
+  oWis() { if (!zekerWis) { zekerWis = true; return; } verwijderTrainingen(G.trainingen.map(t => t.id)); zekerWis = false; toast('Je trainingen zijn gewist'); }
 });
 
 document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'accform') accountVerstuur(); if (e.target.id === 'naamform') bewaarNaam(); });
