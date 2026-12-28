@@ -26,7 +26,7 @@ function nieuweGegevens() {
 
 let G = nieuweGegevens();
 let scherm = { open: null, kiezen: false, zoek: '', zeker: false };
-// Schema's weghalen in het overzicht. veegOpen is het schema waarvan de knop Verwijder in beeld is geveegd.
+// Schema's verwijderen in het overzicht. veegOpen is het schema waarvan de knop Verwijder in beeld is geveegd.
 // opruimen is de stand waarin elke rij een knop Verwijder heeft, voor wie niet veegt.
 let veegOpen = null, veeg = null, veegTik = 0, opruimen = false, zekerSchema = null;
 const VEEG_BREED = 148;
@@ -82,11 +82,11 @@ function schemaScherm() {
   if (scherm.groep) return vriendenSchemas();
   return `<div class="top"><h1>Schema's</h1></div><div class="pad">
     ${G.schemas.length ? '<button class="go" id="nieuwknop" data-doe="sNieuw" aria-haspopup="dialog">Nieuw schema</button>' : `<p class="mut">Je hebt nog geen schema. Hoe wil je beginnen?</p>${nieuwKeuzes()}`}
-    ${G.schemas.length ? `<div class="rij kop"><h2>Mijn schema's</h2><button class="link" data-doe="sOpruimen">${opruimen ? 'Klaar' : 'Weghalen'}</button></div>` : ''}
+    ${G.schemas.length ? `<div class="rij kop"><h2>Mijn schema's</h2><button class="link" data-doe="sOpruimen">${opruimen ? 'Klaar' : 'Verwijderen'}</button></div>` : ''}
     ${G.schemas.map(x => { const open = veegOpen === x.id; return `<div class="veeg${open ? ' open' : ''}" data-veeg="${esc(x.id)}"><button class="veegweg" data-doe="sVeegWeg" data-w="${esc(x.id)}" ${open ? '' : 'tabindex="-1" aria-hidden="true"'}>Verwijder</button>
       <div class="item rij"><div><b class="lid">${esc(x.naam)}</b><p class="mut">${x.items.map(i => esc(G.oefeningen[i.oefening].naam)).join(', ') || 'Nog geen oefeningen'}</p></div>
       ${opruimen ? `<button class="alt klein rood" data-doe="sWeg" data-w="${esc(x.id)}" aria-label="${esc(x.naam)} verwijderen">${zekerSchema === x.id ? 'Zeker?' : 'Verwijder'}</button>` : `<button class="alt klein" data-doe="open" data-w="${esc(x.id)}">Aanpassen</button>`}</div></div>`; }).join('')}
-    ${G.schemas.length && !opruimen ? '<p class="mut klein13">Veeg een schema naar links om het weg te halen.</p>' : ''}</div>${scherm.nieuw && G.schemas.length ? nieuwBlad() : ''}`;
+    ${G.schemas.length && !opruimen ? '<p class="mut klein13">Veeg een schema naar links om het te verwijderen.</p>' : ''}</div>${scherm.nieuw && G.schemas.length ? nieuwBlad() : ''}`;
 }
 
 // Zet de knop Verwijder van één schema in beeld, of van geen enkel. Zonder het scherm opnieuw te tekenen, zodat het schuiven soepel blijft.
