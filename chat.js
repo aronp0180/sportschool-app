@@ -1,7 +1,7 @@
 // Chatten met AI om een schema te maken. De AI zit achter een eigen adres (zie server/ai.js), zodat er geen sleutel in de app staat.
 // Het gesprek staat alleen in het geheugen: sluit je de app, dan is het weg. Pas als je op de knop tikt, wordt een voorstel opgeslagen.
 const chatAan = accountsAan && !!AI_ADRES;
-const nieuwChat = () => ({ regels: [], tekst: '', bezig: false, fout: '', sessie, vragen: null });
+const nieuwChat = () => ({ regels: [], tekst: '', bezig: false, fout: '', sessie, vragen: null, inlaad: null });   // inlaad: een bestand uit Strong of Hevy, zie overzetten.js
 let chat = nieuwChat();
 
 // Typen kan altijd. Wie niet weet wat hij wil, kiest de vragen: die staan in de app zelf, dus dat gaat snel en kost geen vragen aan de AI.
@@ -107,6 +107,14 @@ function chatBerichten() {
   return uit.slice(-11);
 }
 
+async function vraagAiServer(vraag) {
+  const token = await geldigToken();
+  const r = await fetch(AI_ADRES, { method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(60000), headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(vraag) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new AccountFout(CHATFOUT[d.fout] || 'De AI is nu niet bereikbaar. Probeer het straks nog eens.');
+  return d;
+}
+
 async function stuurChat(klaargezet) {
   const tekst = chat.tekst.trim();
   if (chat.bezig || (!tekst && !chat.fout && !klaargezet)) return;
@@ -121,10 +129,7 @@ async function stuurChat(klaargezet) {
   chat.bezig = true; chat.fout = '';
   tekenChat(true);
   try {
-    const token = await geldigToken();
-    const r = await fetch(AI_ADRES, { method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(60000), headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ berichten: chatBerichten(), schemas: mijnGegevens() || undefined }) });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new AccountFout(CHATFOUT[d.fout] || 'De AI is nu niet bereikbaar. Probeer het straks nog eens.');
+    const d = await vraagAiServer({ berichten: chatBerichten(), schemas: mijnGegevens() || undefined });
     const voorstel = leesVoorstel(d.schema), antwoord = String(d.antwoord || '').trim().slice(0, 3000);
     if (!antwoord && !voorstel.length) throw new AccountFout(CHATFOUT.antwoord);
     dit.regels.push({ van: 'ai', tekst: antwoord || 'Je schema.', voorstel: voorstel.length ? voorstel : null });
@@ -150,14 +155,16 @@ function vragenBlok() {
 }
 const chatBegin = () => `<p class="mut">Typ je wens, plak je eigen schema of stel een vraag over trainen. Bijvoorbeeld: bench 4x8, incline 3x10, dan triceps.</p>
     <button class="alt" data-doe="cVragen">Help me kiezen</button>
+    <button class="alt" data-doe="oBestand">Trainingen overzetten uit Strong of Hevy</button>
     ${G.trainingen.length ? `<button class="rij deelknop" role="switch" aria-checked="${!!A.aiTrainingen}" data-doe="cTrainingen"><span>Mijn trainingen gebruiken<small class="mut">De AI ziet dan je oefeningen, sets en gewichten.</small></span><i></i></button>` : ''}
     <p class="mut klein13">Je berichten${A.aiTrainingen && G.trainingen.length ? ", schema's en een samenvatting van je trainingen" : " en schema's"} gaan naar Google Gemini. De AI kan fouten maken. Deel geen medische gegevens. Vanaf 18 jaar.</p>`;
-const gesprek = () => (chat.vragen ? vragenBlok() : chat.regels.length ? '' : chatBegin())
-  + chat.regels.map((r, i) => `<div class="bel ${r.van}"><span class="lees">${r.van === 'ik' ? 'Jij' : 'AI'}: </span>${esc(r.kort || r.tekst)}</div>${r.voorstel ? voorstelBlok(r, i) : ''}`).join('')
+const gesprek = () => (chat.vragen ? vragenBlok() : chat.regels.length || chat.inlaad ? '' : chatBegin())
+  + chat.regels.map((r, i) => `${i === chat.inlaad?.na ? overzetBlok() : ''}<div class="bel ${r.van}"><span class="lees">${r.van === 'ik' ? 'Jij' : 'AI'}: </span>${esc(r.kort || r.tekst)}</div>${r.voorstel ? voorstelBlok(r, i) : ''}`).join('')
+  + (chat.inlaad?.na >= chat.regels.length ? overzetBlok() : '')
   + (chat.bezig ? '<div class="bel ai mut">Even denken...</div>' : '')
   + (chat.fout ? `<p role="alert">${esc(chat.fout)}</p><button class="alt" data-doe="cOpnieuw">Probeer opnieuw</button>` : '');
 
-const chatBegonnen = () => chat.regels.length > 0 || !!chat.vragen;
+const chatBegonnen = () => chat.regels.length > 0 || !!chat.vragen || !!chat.inlaad;
 const chatHulp = () => chat.vragen ? chatVragen()[chat.vragen.stap].hulp || 'Of typ zelf' : chat.regels.at(-1)?.voorstel ? 'Wat wil je anders?' : chat.regels.length ? 'Typ je bericht' : 'Typ je training of vraag';
 // Tekent alleen het gesprek, zodat het tekstvak en het toetsenbord blijven staan.
 function tekenChat(omlaag) {
@@ -171,11 +178,12 @@ function tekenChat(omlaag) {
 }
 function chatScherm() {
   if (chat.sessie !== sessie) chat = nieuwChat();
+  if (chat.inlaad?.kies) return kiesOverzet();
   const kop = `<div class="top"><div class="rij"><span></span><span><button class="link" id="cleeg" data-doe="cLeeg" ${chatBegonnen() ? '' : 'hidden'}>Opnieuw</button><button class="link" data-doe="terug">Terug</button></span></div><h1>Nieuw schema maken</h1></div>`;
   if (!A.uid || A.verlopen) return `${kop}<div class="pad"><p class="mut">Hier heb je een account voor nodig. Zelf een schema maken kan zonder account.</p>
     ${A.uid ? '' : '<button class="go" data-doe="aMaak">Account maken</button>'}<button class="${A.uid ? 'go' : 'alt'}" data-doe="aInlog">Inloggen</button></div>`;
   return `<div class="chat">${kop}<div class="pad" id="gesprek" role="log">${gesprek()}</div>
-    <div class="invoer"><textarea class="veld" id="ctekst" rows="1" maxlength="3000" aria-label="Je bericht" placeholder="${chatHulp()}">${esc(chat.tekst)}</textarea>
+    <div class="invoer">${BESTANDSVAK}<button id="clip" data-doe="oBestand" aria-label="Bestand uit Strong of Hevy kiezen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.4 3.4 0 0 1 4.8 4.8l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg></button><textarea class="veld" id="ctekst" rows="1" maxlength="3000" aria-label="Je bericht" placeholder="${chatHulp()}">${esc(chat.tekst)}</textarea>
     <button id="stuur" data-doe="cStuur" aria-label="Versturen" ${chat.bezig ? 'disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div></div>`;
 }
 

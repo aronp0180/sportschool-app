@@ -248,7 +248,7 @@ document.addEventListener('click', e => { if (Date.now() - veegTik < 400) { veeg
 // Bewaart wat je typt meteen, zonder het scherm opnieuw te tekenen.
 function schemaInvoer(e) {
   const t = e.target;
-  if (t.id === 'zoek') { scherm.zoek = t.value; $('#lijst').innerHTML = tab === 'trainen' ? kiesTrainLijst() : kiesLijst(huidig()); return; }
+  if (t.id === 'zoek') { scherm.zoek = t.value; $('#lijst').innerHTML = chat.inlaad?.kies ? kiesOverzetLijst() : tab === 'trainen' ? kiesTrainLijst() : kiesLijst(huidig()); return; }
   if (t.id === 'naam') { huidig().naam = t.value.trim() || 'Naamloos'; $('#titel').textContent = huidig().naam; }
   else if (t.dataset.naam) G.oefeningen[huidig().items[t.dataset.naam].oefening].naam = t.value.trim() || 'Naamloos';
   else if (t.dataset.kg) { const it = huidig().items[t.dataset.kg], n = leesGetal(t.value); if (n === undefined) delete it.kg; else it.kg = n; }

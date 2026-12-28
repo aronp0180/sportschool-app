@@ -196,6 +196,12 @@ h1{font-size:46px;line-height:1.1}h2{font-size:25px;line-height:1.15}
 #stuur{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--mark);color:var(--on)}#stuur:disabled{opacity:.4}
 #stuur svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 
+#clip{flex:none;display:grid;place-items:center;width:40px;height:48px;margin-left:-8px;padding:0;color:var(--mut)}#clip svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* Trainingen overzetten uit Strong en Hevy */
+.overzet{display:grid;gap:10px;scroll-margin-top:calc(70px + env(safe-area-inset-top))}.overzet h3{margin:8px 0 0;font-size:17px;font-weight:600}.voorstel.overzet>.mut{margin:0}.overzet .link{text-align:left;padding:0}.chat .overzet .keus{margin:0}
+.koppel{width:100%;min-height:56px;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:8px 0;border-radius:0;border-bottom:1px solid var(--line);text-align:left}.koppel:active{opacity:.6}
+.koppel span{min-width:0;overflow-wrap:anywhere}.koppel small{display:block;font-size:13px;color:var(--mut)}.koppel b{font-weight:600}.koppel b.mut{font-weight:500}.koppel svg{flex:none;width:20px;height:20px;fill:none;stroke:var(--mut);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
 /* Startscherm zonder account */
 nav[hidden]{display:none}
 .welkom{min-height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:calc(24px + env(safe-area-inset-top)) 0 calc(20px + env(safe-area-inset-bottom))}
