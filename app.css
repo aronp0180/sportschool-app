@@ -110,10 +110,13 @@ h1{font-size:46px;line-height:1.1}h2{font-size:25px;line-height:1.15}
 .balk i{display:block;height:4px;background:#34343a}.balk .af i{background:var(--ink)}.balk .nu i{background:var(--mark)}
 .sets button{border-top-width:3px}.sets b{font-size:22px;line-height:1.25}
 .sets .nu{border-color:var(--mark)}.sets .klaar.nu{border-color:var(--c,var(--mark))}
-.stap input{font-size:58px;line-height:1.1}.stap.zwaar input{font-size:112px;line-height:1.02}
+/* De vaste hoogte is voor de iPhone: die maakt een invulvak anders anderhalf keer zo hoog als de cijfers. */
+.stap input{font-size:58px;line-height:1.1;height:1.1em}.stap.zwaar input{font-size:112px;line-height:1.02;height:1.02em}
 .hierna{text-align:center}.sla{position:relative;justify-self:center;min-height:36px;padding:0 18px;font-size:14px;color:var(--ink);background:var(--soft);box-shadow:inset 0 0 0 1px #3a3a40;border-radius:18px;margin-top:4px}.sla::after{content:'';position:absolute;inset:-4px 0}.sla:active{background:#34343a}
 .nieuw{color:var(--mark)}
 @media(max-height:860px){.top h1{font-size:40px}.top .oefening{font-size:52px}.top .oefening.middel{font-size:44px}.top .oefening.lang{font-size:36px}.stap input{font-size:56px}.stap.zwaar input{font-size:92px}}
+@media(max-height:820px){.top .oefening.lang{font-size:31px}.stap.zwaar input{font-size:80px}}
+@media(max-height:760px){.stap.zwaar input{font-size:66px}.stap input{font-size:50px}}
 @media(max-height:700px){.top h1{font-size:32px}.top .oefening{font-size:38px}.top .oefening.middel{font-size:32px}.top .oefening.lang{font-size:25px}.stap input{font-size:42px}.stap.zwaar input{font-size:58px}.dag b{font-size:32px}.balk button{min-height:28px}.hierna{display:none}}
 @media(max-width:380px){.dag b{font-size:33px}}
 .acties{display:flex;flex:none}.acties svg{display:block;width:26px;height:26px;fill:none;stroke:var(--ink);stroke-width:4;stroke-linecap:round}.acties .link:first-child{padding:0 12px}.acties .link:last-child{padding:0 0 0 8px}
@@ -317,7 +320,8 @@ nav[hidden]{display:none}
 /* Plaatjes en 3D-uitleg bij oefeningen (uitleg.js) */
 .plaat{flex:none;width:44px;height:44px;padding:0;border-radius:12px;overflow:hidden;background:#151517;display:grid;place-items:center}
 .plaat img{width:100%;height:100%;object-fit:cover;display:block}.plaat svg{width:24px;fill:#3a3a40}
-.plaat.groot{float:right;width:76px;height:76px;border-radius:16px;margin:4px 0 0 10px}.vorige{clear:both}
+@media(max-width:350px){.vorige{font-size:14px;gap:4px}}
+.vorige p{flex:1}.vorige p b{white-space:nowrap}.vraag{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0}.vraag:last-child{margin-right:-10px}.vraag i{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1.8px var(--mut);font:600 14px/1 Geist,sans-serif;color:var(--ink)}.vraag+.groepknop{padding-left:4px}
 .item.kr{display:flex;align-items:center;padding:0}.item.kr .keuze{flex:1;padding:14px 0}.item.kr .plaat{margin:7px 10px 7px 0}
 .uitlegblad{max-height:94%}.uitlegblad b{font-weight:800;font-size:21px;line-height:1.2}
 .beeld3d{position:relative;height:min(108vw,440px,62vh);border-radius:20px;overflow:hidden;background:#0b0b0c;margin-top:8px}
