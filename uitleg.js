@@ -6,9 +6,11 @@ const plaatVan = id => `${MAP3D}plaatjes/${id}.webp`;
 const KOPJES = ['Wat train je', 'Zo begin je', 'De beweging', 'Let op', 'Tip'];
 const uNaam = id => (G.oefeningen[id] || VAST.get(id)).naam;
 // Een eigen oefening heeft geen animatie en krijgt een halter die je niet kunt aantikken.
-const uPlaat = (id, extra = '') => VAST.has(id)
-  ? `<button class="plaat ${extra}" data-uitleg="${esc(id)}" aria-label="Uitleg bij ${esc(uNaam(id))}"><img src="${plaatVan(id)}" width="88" height="88" alt="" loading="lazy" decoding="async"></button>`
-  : extra ? '' : '<span class="plaat" aria-hidden="true"><svg viewBox="0 0 512 512"><path d="M70 164h372v48H286v196h-60V212H70zM94 124h36v128H94zM140 98h44v180h-44zM328 98h44v180h-44zM382 124h36v128h-36z"/></svg></span>';
+const uPlaat = id => VAST.has(id)
+  ? `<button class="plaat" data-uitleg="${esc(id)}" aria-label="Uitleg bij ${esc(uNaam(id))}"><img src="${plaatVan(id)}" width="88" height="88" alt="" loading="lazy" decoding="async"></button>`
+  : '<span class="plaat" aria-hidden="true"><svg viewBox="0 0 512 512"><path d="M70 164h372v48H286v196h-60V212H70zM94 124h36v128H94zM140 98h44v180h-44zM328 98h44v180h-44zM382 124h36v128h-36z"/></svg></span>';
+// Tijdens een training is er geen plek voor een plaatje. Daar staat een vraagteken op de regel onder de naam.
+const uVraag = id => VAST.has(id) ? `<button class="vraag" data-uitleg="${esc(id)}" aria-label="Uitleg bij ${esc(uNaam(id))}"><i>?</i></button>` : '';
 
 let uitlegNu = null, uitlegBeurt = 0, uitlegVan = null;
 function uitlegSluit() {
