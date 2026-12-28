@@ -262,6 +262,13 @@ async function accountNu() {
       if (isDruk() && docs.some(isNieuws)) { zetAccStand('wacht'); accTimer = setTimeout(accountNu, 15000); break; }
       if (neemWijzigingen(docs)) { await bewaarOfDoor(); if (s !== sessie) break; if (!isDruk()) teken(); }
       if (opslag.oud) break;
+      // Staat er online nog helemaal niets, dan is dit een nieuw account. Dat krijgt één keer een voorbeeldschema.
+      if (!A.basis && !docs.length && !A.voorbeeld && !G.naam && !G.schemas.length && !G.trainingen.length) {
+        zetVoorbeeld(); A.voorbeeld = true;
+        await bewaarOfDoor();
+        if (s !== sessie) break;
+        if (!isDruk()) teken();
+      }
       try { await zetVerschil(); }
       catch (e) { if (poging < 3 && ['FAILED_PRECONDITION', 'ALREADY_EXISTS', 'ABORTED'].includes(e.code)) continue; throw e; }
       A.laatst = Date.now();

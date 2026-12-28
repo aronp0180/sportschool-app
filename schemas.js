@@ -67,10 +67,12 @@ function schemaScherm() {
   if (scherm.chat) return chatScherm();
   const s = G.schemas.find(x => x.id === scherm.open);
   if (s) return scherm.kiezen ? kiesScherm(s) : bewerkScherm(s);
+  if (scherm.standaard) return standaardScherm();
   if (scherm.groep) return vriendenSchemas();
   return `<div class="top"><h1>Schema's</h1></div><div class="pad">
     ${chatAan ? '<button class="go" data-doe="cOpen">Maak met AI</button>' : ''}
     <button class="${chatAan ? 'alt' : 'go'}" data-doe="nieuw">Zelf een schema maken</button>
+    <button class="alt" data-doe="stOpen">Standaard schema's</button>
     ${accountsAan && A.uid ? '<button class="alt" data-doe="vOpen">Uit je groep</button>' : ''}
     <div class="rij kop"><h2>Mijn schema's</h2>${G.schemas.length ? `<button class="link" data-doe="sOpruimen">${opruimen ? 'Klaar' : 'Weghalen'}</button>` : ''}</div>
     ${G.schemas.map(x => { const open = veegOpen === x.id; return `<div class="veeg${open ? ' open' : ''}" data-veeg="${esc(x.id)}"><button class="veegweg" data-doe="sVeegWeg" data-w="${esc(x.id)}" ${open ? '' : 'tabindex="-1" aria-hidden="true"'}>Verwijder</button>
@@ -160,7 +162,7 @@ function neemSchemas(voorstel) {
 const huidig = () => G.schemas.find(x => x.id === scherm.open);
 const DOE = {
   open(b) { scherm.open = b.dataset.w; scherm.zeker = false; },
-  terug() { scherm.open = null; scherm.chat = false; scherm.groep = false; scherm.zeker = false; },
+  terug() { scherm.open = null; scherm.chat = false; scherm.groep = false; scherm.standaard = false; scherm.zeker = false; },
   nieuw() { const id = nieuwId(); G.schemas.push({ id, naam: 'Nieuwe training', items: [] }); scherm.open = id; scherm.zeker = false; },
   kies() { scherm.kiezen = true; scherm.zoek = ''; },
   kiesterug() { scherm.kiezen = false; },
