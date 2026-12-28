@@ -108,6 +108,14 @@ h1{font-size:46px;line-height:1.1}h2{font-size:25px;line-height:1.15}
 .menu button{display:block;width:100%;min-height:56px;padding:0 20px;text-align:left;font-weight:500;border-radius:0}.menu button+button{border-top:1px solid #3a3a40}.menu button:active{background:#34343a}
 .balk .over i{background:none;border-top:4px dotted #6a6a72}
 .naast{position:fixed;inset:0;z-index:1;width:100%;border-radius:0}
+/* Rusttimer op de bovenste regel van het setscherm, en de rusttijd in het menu achter de drie puntjes. */
+.rust{display:flex;align-items:baseline;gap:8px;height:44px;color:var(--mut);white-space:nowrap}.rust[hidden],#waar[hidden]{display:none}
+.rust i{font-style:normal;line-height:1}.rust b{font-family:var(--sport);font-weight:400;font-size:38px;line-height:44px;color:var(--ink);font-variant-numeric:tabular-nums}
+.rust.om,.rust.om b{color:var(--mark)}.rust.om i{font-weight:600}
+.rust.net{animation:knipper .5s 3}@keyframes knipper{50%{opacity:.2}}
+@media(prefers-reduced-motion:reduce){.rust.net{animation:none}}
+.menu .rusttijd{min-height:56px;margin:0;padding:0 10px 0 20px;border-top:1px solid #3a3a40;font-weight:500}
+.menu .teller button{width:44px;min-height:44px;padding:0;text-align:center;border-radius:50%;background:#34343a;font-size:20px}.menu .teller button:active{background:#55555e}.menu .teller b{width:54px}
 
 /* Account en groep */
 .mail{overflow-wrap:anywhere;color:var(--ink)}[role=alert]{color:var(--mark)}.ruim{margin-top:20px}

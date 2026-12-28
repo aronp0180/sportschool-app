@@ -36,6 +36,7 @@ function tekenScherm() {
   tekenGrafiek();
   pasMaten();
   koppelVeeg();
+  tekenRust();
 }
 // Kan een scherm door een fout niet getekend worden, dan blijft de app bruikbaar: je kunt naar een ander scherm, vernieuwen en een kopie bewaren.
 function teken() {

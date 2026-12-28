@@ -95,7 +95,7 @@ function setScherm() {
     : '<button class="go" data-doe="tStop">Training afronden</button>';
   const eersteKeer = o.eigen ? 'Eerste keer' : s.kg === null ? 'Eerste keer, vul je gewicht in' : 'Eerste keer, controleer je gewicht';
   const regelaar = (veld, naam, w) => `<div class="stap ${veld === 'kg' ? 'zwaar' : ''}"><button data-doe="tStap" data-v="${veld}" data-d="-1" aria-label="Minder ${naam}">−</button><label>${veld === 'kg' ? (o.eigen ? 'extra gewicht (kg)' : 'kilo') : 'herhalingen'}<input id="t${veld}" inputmode="${veld === 'kg' ? 'decimal' : 'numeric'}" autocomplete="off" placeholder="–" value="${w === null ? '' : getal(w)}"></label><button data-doe="tStap" data-v="${veld}" data-d="1" aria-label="Meer ${naam}">+</button></div>`;
-  return `<div class="top"><div class="rij"><span class="mut">${esc(t.naam)}, ${t.nu + 1} van ${t.items.length}</span><span class="acties"><button class="link" data-doe="tMenu" aria-label="Meer keuzes" aria-expanded="${trainMenu === 'menu'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button><button class="link" data-doe="tStop">Stoppen</button></span></div>
+  return `<div class="top"><div class="rij"><span class="mut" id="waar">${esc(t.naam)}, ${t.nu + 1} van ${t.items.length}</span><span class="rust" id="rust" role="timer" aria-label="Rusttimer" hidden><i></i><b></b></span><span class="acties"><button class="link" data-doe="tMenu" aria-label="Meer keuzes" aria-expanded="${trainMenu === 'menu'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button><button class="link" data-doe="tStop">Stoppen</button></span></div>
     ${trainMenu === 'menu' ? menuBlok() : ''}<h1 class="oefening ${o.naam.length > 16 ? 'lang' : o.naam.length > 11 ? 'middel' : ''}">${esc(o.naam)}</h1><div class="rij onder8 vorige"><p class="mut">${vorige ? `Vorige keer: <b>${vorigeTekst(vorige, it.oefening)}</b>` : eersteKeer}</p>${groepKnop()}</div>
     <div class="balk">${t.items.map((x, i) => `<button data-doe="tOefening" data-w="${i}" aria-label="${esc(G.oefeningen[x.oefening].naam)}${x.over ? ', overgeslagen' : helemaalKlaar(x) ? ', klaar' : ''}" class="${i === t.nu ? 'nu' : x.over ? 'over' : helemaalKlaar(x) ? 'af' : ''}"><i></i></button>`).join('')}</div></div>
     ${it.over ? `<div class="pad"><p>Overgeslagen. Van deze oefening wordt niets opgeslagen.</p>
@@ -112,7 +112,8 @@ function overslaKnop() {
   return `<button class="link sla" data-doe="tOver">${zekerOver ? `Zeker weten? Je ${n} ${n === 1 ? 'set vervalt' : 'sets vervallen'}` : 'Oefening overslaan'}</button>`;
 }
 function menuBlok() {
-  return `<button class="naast" data-doe="tMenu" aria-label="Menu sluiten"></button><div class="menu"><button data-doe="tReeks">Gewichtenreeks</button><button data-doe="tKies">Oefening toevoegen</button></div>`;
+  return `<button class="naast" data-doe="tMenu" aria-label="Menu sluiten"></button><div class="menu"><button data-doe="tReeks">Gewichtenreeks</button><button data-doe="tKies">Oefening toevoegen</button>
+    <div class="rij rusttijd"><span>Rusttimer</span><span class="teller"><button data-doe="rMin" aria-label="Korter rusten" ${instel.rust ? '' : 'disabled'}>−</button><b>${instel.rust ? klok(instel.rust) : 'uit'}</b><button data-doe="rPlus" aria-label="Langer rusten" ${instel.rust < 600 ? '' : 'disabled'}>+</button></span></div></div>`;
 }
 const kiesTrainLijst = () => kiesLijst(G.bezig, 'tVoeg', 'tEigen');
 function kiesTrainScherm() {
@@ -190,9 +191,16 @@ Object.assign(DOE, {
     it.sets.forEach(x => { x.kg ??= s.kg; x.reps ??= s.reps; });
     const open = eersteOpen(it);
     if (open >= 0) G.bezig.set = open;
+    // De rusttimer start vanzelf, behalve na de allerlaatste set van de training.
+    if (instel.rust && (open >= 0 || volgendeOefening() >= 0)) {
+      G.bezig.rust = Date.now();
+      if (!instel.rustGemeld) { instel.rustGemeld = true; bewaarInstel(); toast('De rusttimer loopt. Aanpassen of uitzetten kan via de drie puntjes.'); }
+    } else delete G.bezig.rust;
   },
   tVerder() { G.bezig.set = eersteOpen(nuOefening()); },
-  tOngedaan() { nuSet().klaar = false; },
+  tOngedaan() { nuSet().klaar = false; delete G.bezig.rust; },
+  rMin() { zetRust(-15); },
+  rPlus() { zetRust(15); },
   tPlus() {
     const L = nuOefening().sets, z = L.at(-1);
     L.push({ kg: z.kg, reps: z.reps, klaar: false });
@@ -237,7 +245,7 @@ Object.assign(DOE, {
 // Daarom vraagt de app het opnieuw bij terugkomen en na elke tik. Na een kwartier zonder aanraking gaat het scherm weer gewoon uit.
 // instel zijn de keuzes voor dit toestel. Ze gaan niet mee naar je account.
 const SCHERM_RUST = 15 * 6e4, schermKan = 'wakeLock' in navigator;
-let instel = { scherm: true }, schermSlot = null, schermVraagt = false, schermFout = false, schermTik = Date.now(), schermTimer;
+let instel = { scherm: true, rust: 90 }, schermSlot = null, schermVraagt = false, schermFout = false, schermTik = Date.now(), schermTimer;
 const bewaarInstel = () => opslag.schrijfLos('instel', instel).catch(() => {});
 const schermMoet = () => schermKan && instel.scherm && !!G.bezig && !document.hidden && Date.now() - schermTik < SCHERM_RUST;
 async function regelScherm() {
@@ -270,6 +278,37 @@ function schermBlok() {
   return `<button class="rij deelknop" role="switch" aria-checked="${instel.scherm}" data-doe="iScherm"><span>Scherm aan tijdens het trainen<small class="mut">${instel.scherm && schermFout ? 'Dat lukte net niet. Dat kan door de spaarstand komen, of door een iPhone met iOS ouder dan 18.4.' : 'Je hoeft je telefoon niet steeds te ontgrendelen. Het kost wel batterij.'}</small></span><i></i></button>`;
 }
 DOE.iScherm = () => { instel.scherm = !instel.scherm; instel.gemeld = true; schermFout = false; bewaarInstel(); teken(); return false; };
+
+// Rusttimer. Hij start zodra je een set afvinkt en telt af op de bovenste regel van het setscherm.
+// G.bezig.rust is het tijdstip waarop de rust begon. Zo klopt de klok ook nadat de app even uit beeld was of opnieuw is gestart.
+// instel.rust is de rusttijd in seconden voor dit toestel. Bij 0 staat de timer uit.
+// De klok werkt alleen zijn eigen tekst bij. Het scherm wordt niet elke seconde opnieuw getekend.
+const RUST_NA = 5 * 6e4;   // Zo lang blijft "Rust om" nog staan.
+let rustKlok, rustOm = null;
+const klok = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+function tekenRust() {
+  clearTimeout(rustKlok);
+  const t = G.bezig, ms = t?.rust && instel.rust ? t.rust + instel.rust * 1000 - Date.now() : -Infinity, loopt = ms >= -RUST_NA, om = ms <= 0;
+  const el = $('#rust');
+  if (el) {
+    el.hidden = !loopt;
+    $('#waar').hidden = loopt;
+    if (loopt) {
+      el.classList.toggle('om', om);
+      if (om && rustOm === false) el.classList.add('net');   // Knippert alleen op het moment dat de rust om is.
+      el.children[0].textContent = om ? 'Rust om' : 'Rust';
+      el.children[1].textContent = om ? '+' + klok(Math.floor(-ms / 1000)) : klok(Math.ceil(ms / 1000));
+    }
+  }
+  rustOm = loopt ? om : null;
+  // Opnieuw zodra de volgende seconde ingaat.
+  if (loopt) rustKlok = setTimeout(tekenRust, (om ? 1000 - (-ms % 1000) : ms % 1000 || 1000) + 20);
+}
+function zetRust(d) {
+  instel.rust = grens(instel.rust + d, 0, 600);
+  bewaarInstel();
+}
+document.addEventListener('visibilitychange', () => document.hidden || tekenRust());
 
 document.addEventListener('focusin', e => {
   if (e.target.id !== 'tkg' && e.target.id !== 'treps') return;
