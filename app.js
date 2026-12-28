@@ -107,6 +107,9 @@ document.addEventListener('click', e => {
   if (!b) return;
   if (opslag.oud) return location.reload();
   if (b.id === 'opnieuw') return void wachtrij.then(() => location.reload());   // Eerst het laatste bewaren afmaken.
+  if (b.dataset.uitleg) return void uitlegOpen(b);
+  if (b.id === 'uitlegtekst') return void uitlegTekst();
+  if (b.id === 'uitlegdicht' || b.id === 'uitlegnaast') return uitlegSluit();
   if (b.dataset.doe !== 'tOver') zekerOver = false;
   if (b.dataset.doe !== 'tMin') zekerSet = null;
   if (b.dataset.doe !== 'dVerwijder') zekerVerwijder = null;
