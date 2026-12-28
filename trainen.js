@@ -267,7 +267,7 @@ document.addEventListener('visibilitychange', regelScherm);
 // De schakelaar bij Account.
 function schermBlok() {
   if (!schermKan) return '<p class="mut">Het scherm aan houden tijdens het trainen kan niet in deze browser.</p>';
-  return `<button class="rij deelknop" role="switch" aria-checked="${instel.scherm}" data-doe="iScherm"><span>Scherm aan tijdens het trainen<small class="mut">${instel.scherm && schermFout ? 'Dat lukte net niet. Het kan aan de spaarstand van je telefoon liggen.' : 'Je hoeft je telefoon niet steeds te ontgrendelen. Het kost wel batterij.'}</small></span><i></i></button>`;
+  return `<button class="rij deelknop" role="switch" aria-checked="${instel.scherm}" data-doe="iScherm"><span>Scherm aan tijdens het trainen<small class="mut">${instel.scherm && schermFout ? 'Dat lukte net niet. Dat kan door de spaarstand komen, of door een iPhone met iOS ouder dan 18.4.' : 'Je hoeft je telefoon niet steeds te ontgrendelen. Het kost wel batterij.'}</small></span><i></i></button>`;
 }
 DOE.iScherm = () => { instel.scherm = !instel.scherm; instel.gemeld = true; schermFout = false; bewaarInstel(); teken(); return false; };
 
