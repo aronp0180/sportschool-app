@@ -78,7 +78,7 @@ select.veld{appearance:none;-webkit-appearance:none;font-weight:500;padding-righ
 .groot{font-size:60px;font-weight:500;letter-spacing:-.04em;line-height:1.1}
 .grafiek{position:relative;height:210px}.grafiek svg{width:100%;height:100%;display:block;touch-action:pan-y}
 .grafiek .as{stroke:var(--line)}.grafiek text{fill:var(--mut);font-size:13px}.grafiek polyline{fill:none;stroke:var(--mark);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.grafiek circle{fill:var(--mark);stroke:var(--bg);stroke-width:2}
-#tip{position:absolute;top:0;background:var(--ink);color:var(--on);padding:5px 10px;border-radius:8px;font-size:14px;font-weight:500;pointer-events:none;white-space:nowrap}
+#tip,#weegtip{position:absolute;top:0;background:var(--ink);color:var(--on);padding:5px 10px;border-radius:8px;font-size:14px;font-weight:500;pointer-events:none;white-space:nowrap}
 .links{padding:0;text-align:left}.waarde{font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
 table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;font-weight:400;padding:8px 0;border-bottom:1px solid var(--line)}th{color:var(--mut)}td:last-child,th:last-child{text-align:right}
 .lijn{border-bottom:1px solid var(--line)}.lijn .keuze{min-height:68px;padding:10px 0}.lijn .alt{margin:4px 0 16px}.oef{padding-bottom:12px}.heel{white-space:nowrap}
@@ -91,6 +91,8 @@ h1{font-size:46px;line-height:1.1}h2{font-size:25px;line-height:1.15}
 .go{background:var(--mark);font-size:20px;font-weight:800;letter-spacing:-.02em}.go:active{background:#d94f00}
 .dag b{font-size:39px;line-height:1.1;margin-bottom:6px}.dag svg{color:var(--mark);stroke-width:2}
 .groot{font-size:84px;line-height:1.05}.waarde{font-size:21px}
+/* Op een heel smal scherm past een getal boven de honderd anders niet op één regel. */
+@media(max-width:350px){.groot{font-size:70px}}
 .top:has(.oefening){padding-top:calc(12px + env(safe-area-inset-top));padding-bottom:0}.log{gap:8px;padding-block:8px}.log .stap{padding:5px 0}
 .top .oefening{font-family:Geist,system-ui,sans-serif;font-weight:800;text-transform:none;letter-spacing:-.045em;font-size:60px;line-height:1.02}.top .oefening.middel{font-size:48px}.top .oefening.lang{font-size:40px}
 .balk{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px;margin-top:4px}.balk button{min-height:36px;padding:0;border-radius:0}
@@ -139,6 +141,8 @@ h1{font-size:46px;line-height:1.1}h2{font-size:25px;line-height:1.15}
 .of{text-align:center}
 .samen{font-size:64px}.keus.vier{grid-template-columns:repeat(4,1fr)}.keus.vier button{font-size:15px;padding:0}
 .keus.trio{grid-template-columns:repeat(3,1fr)}.keus.trio button{font-size:15px;padding:0}
+/* Lichaamsgewicht op het dashboard: het invoervak met de knop ernaast, en de lijst met metingen. */
+.weeg{display:flex;gap:8px;margin-top:6px}.weeg .veld{flex:1;min-width:0}.weeg .alt{min-width:104px}.meting span{flex:1}.meting .link{min-width:88px;padding-left:16px;text-align:right}
 .rang{list-style:none;margin:4px 0 0;padding:0}.rang li{padding:12px 0}.rang b{font-weight:600;font-size:18px;overflow-wrap:anywhere}.rang .rij>span{flex:none;font-family:var(--sport);font-size:24px;line-height:1.2;text-transform:uppercase}
 .staaf{height:8px;margin:7px 0 5px}.staaf svg{display:block;fill:#5c5c66}.rang .ik .staaf svg{fill:var(--mark)}.rang small{font-size:14px;color:var(--mut)}
 /* Welkomstscherm. De tijden horen bij WELKOM_MS in welkom.js. */
