@@ -18,7 +18,7 @@ service cloud.firestore {
               && request.resource.data.keys().hasOnly(['weg', 'gewijzigd'])
               && request.resource.data.weg == true));
     }
-
+ 
     // Een groep vind je alleen met de code. Een lijst van groepen opvragen kan niet.
     match /groepen/{groep} {
       allow get: if request.auth != null;
@@ -28,7 +28,7 @@ service cloud.firestore {
         && request.resource.data.naam is string
         && request.resource.data.naam.size() > 0 && request.resource.data.naam.size() <= 30;
       allow delete: if request.auth != null && resource.data.eigenaar == request.auth.uid;
-
+ 
       // Alleen leden zien wat de groep deelt. Je kunt alleen je eigen overzicht maken, aanpassen en weghalen.
       match /leden/{uid} {
         allow read: if request.auth != null
@@ -44,3 +44,4 @@ service cloud.firestore {
     }
   }
 }
+ 
