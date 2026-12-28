@@ -123,8 +123,8 @@ function bewerkScherm(s) {
   const teller = (i, veld, w, naam) => `<span class="teller"><button data-doe="tel" data-w="${i}" data-v="${veld}" data-d="-1" aria-label="Minder ${naam}">−</button><b>${w}</b><button data-doe="tel" data-w="${i}" data-v="${veld}" data-d="1" aria-label="Meer ${naam}">+</button></span>`;
   return `<div class="top"><div class="rij"><span class="mut">Training</span><button class="link" data-doe="terug">Klaar</button></div><h1 id="titel">${esc(s.naam)}</h1></div><div class="pad">
     <label class="mut">Naam van de training<input class="veld" id="naam" value="${esc(s.naam)}" maxlength="30" autocomplete="off"></label>
-    ${s.items.map((it, i) => { const o = G.oefeningen[it.oefening]; return `<div class="item"><div class="rij"><input class="veld naam" data-naam="${i}" aria-label="Naam van oefening ${i + 1}" value="${esc(o.naam)}" maxlength="40" autocomplete="off">
-      <span class="teller"><button data-doe="omhoog" data-w="${i}" ${i ? '' : 'disabled'} aria-label="${esc(o.naam)} omhoog">↑</button><button data-doe="weg" data-w="${i}" aria-label="${esc(o.naam)} verwijderen">×</button></span></div>
+    ${s.items.map((it, i) => { const o = G.oefeningen[it.oefening]; return `<div class="item oefrij"><div class="rij"><input class="veld naam" data-naam="${i}" aria-label="Naam van oefening ${i + 1}" value="${esc(o.naam)}" maxlength="40" autocomplete="off">
+      <span class="teller"><button class="greep" data-doe="greep" data-w="${i}" ${s.items.length > 1 ? '' : 'disabled'} aria-label="${esc(o.naam)} verslepen, of verplaats met de pijltjestoetsen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12M6 12h12M6 16h12"/></svg></button><button data-doe="weg" data-w="${i}" aria-label="${esc(o.naam)} verwijderen">×</button></span></div>
       <div class="drie"><div>${teller(i, 'sets', it.sets, 'sets')}<small>sets</small></div><div>${teller(i, 'reps', reps(it.reps), 'herhalingen')}<small>herhalingen</small></div>
       <label><input class="veld kg" data-kg="${i}" inputmode="decimal" autocomplete="off" placeholder="–" value="${it.kg === undefined ? '' : getal(it.kg)}"><small>${o.eigen ? 'extra kg' : 'start kg'}</small></label></div></div>`; }).join('')}
     <button class="go" data-doe="kies">Oefening toevoegen</button>
@@ -179,7 +179,7 @@ const DOE = {
   voegtoe(b) { huidig().items.push({ oefening: neemOefening(b.dataset.w), sets: 3, reps: 10 }); scherm.kiezen = false; },
   eigen() { huidig().items.push({ oefening: maakOefening(hoofdletter(scherm.zoek.trim()).slice(0, 40)), sets: 3, reps: 10 }); scherm.kiezen = false; },
   tel(b) { const it = huidig().items[b.dataset.w], v = b.dataset.v; it[v] = grens(it[v] + +b.dataset.d, v === 'sets' ? 1 : 0, v === 'sets' ? 10 : 50); },
-  omhoog(b) { const L = huidig().items, i = +b.dataset.w; L.splice(i - 1, 0, L.splice(i, 1)[0]); },
+  greep() { toast('Houd vast en sleep omhoog of omlaag'); return false; },
   weg(b) { huidig().items.splice(b.dataset.w, 1); },
   verwijder() { if (!scherm.zeker) { scherm.zeker = true; return; } G.schemas = G.schemas.filter(x => x.id !== scherm.open); scherm.open = null; scherm.zeker = false; },
   sOpruimen() { opruimen = !opruimen; },
@@ -238,12 +238,103 @@ function veegBeweging(e) {
   const t = e.touches[0];
   if (veeg.sleept || Math.abs(t.clientX - veeg.x) > Math.abs(t.clientY - veeg.y)) e.preventDefault();
 }
-// Alleen de rijen zelf luisteren zo mee, na elke keer tekenen. Dan blijft scrollen in de rest van de app zo vlot als het was.
+// Alleen de rijen zelf en de sleepknopjes luisteren zo mee, na elke keer tekenen. Dan blijft scrollen in de rest van de app zo vlot als het was.
 function koppelVeeg() {
   for (const rij of document.querySelectorAll('.veeg')) rij.addEventListener('touchmove', veegBeweging, { passive: false });
+  for (const greep of document.querySelectorAll('.greep')) greep.addEventListener('touchmove', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 }
 // De tik die de browser meteen na het vegen nog meldt, mag geen knop indrukken.
 document.addEventListener('click', e => { if (Date.now() - veegTik < 400) { veegTik = 0; e.stopPropagation(); e.preventDefault(); } }, true);
+
+// Oefeningen op volgorde slepen, met het knopje met de drie streepjes. Alleen dat knopje sleept, dus scrollen gaat overal elders gewoon door.
+let sleep = null;
+const RAND = 80;   // Zo dicht bij de rand van het scherm schuift de lijst vanzelf mee, in pixels.
+
+function verplaats(van, naar) { const L = huidig().items; L.splice(naar, 0, L.splice(van, 1)[0]); }
+
+function sleepBegin() {
+  document.activeElement?.blur();   // Het toetsenbord gaat dicht. Wat je typte is al bewaard.
+  const main = $('#main'), boven = main.getBoundingClientRect().top;
+  sleep.main = main;
+  sleep.rijen = [...document.querySelectorAll('.oefrij')];
+  // De plek van elke rij in de lijst, los van hoe ver je bent gescrold.
+  sleep.vak = sleep.rijen.map(r => { const b = r.getBoundingClientRect(); return { top: b.top - boven + main.scrollTop, hoog: b.height }; });
+  sleep.stap = sleep.vak[sleep.van].hoog + sleep.vak[1].top - sleep.vak[0].top - sleep.vak[0].hoog;   // De rij met de ruimte ertussen.
+  sleep.scroll = main.scrollTop;
+  sleep.bezig = true;
+  sleep.rijen[sleep.van].classList.add('sleept');
+  main.classList.add('ordent');
+  sleep.beeld = requestAnimationFrame(sleepBeeld);
+}
+// Zet de rij onder je vinger en laat de andere rijen plaatsmaken.
+function sleepZet() {
+  const { vak, van, rijen, main } = sleep, ik = vak[van], laatste = vak[vak.length - 1];
+  const wil = sleep.y - sleep.y0 + main.scrollTop - sleep.scroll;
+  sleep.dy = grens(wil, vak[0].top - ik.top, laatste.top + laatste.hoog - ik.top - ik.hoog);
+  const top = ik.top + sleep.dy, onder = top + ik.hoog;
+  sleep.naar = van;
+  rijen.forEach((r, i) => {
+    if (i === van) { r.style.transform = `translateY(${sleep.dy}px)`; return; }
+    const midden = vak[i].top + vak[i].hoog / 2, plek = i < van && top < midden ? 1 : i > van && onder > midden ? -1 : 0;
+    sleep.naar -= plek;
+    r.style.transform = plek ? `translateY(${plek * sleep.stap}px)` : '';
+  });
+  return wil - sleep.dy;   // Hoe ver je vinger voorbij het begin of het eind van de lijst is.
+}
+// Bij de rand van het scherm schuift de lijst mee, sneller naarmate je dichter bij de rand komt.
+function sleepBeeld() {
+  if (!sleep?.bezig) return;
+  const b = sleep.main.getBoundingClientRect(), over = sleepZet();
+  const omhoog = grens(b.top + RAND - sleep.y, 0, RAND), omlaag = grens(sleep.y - b.bottom + RAND, 0, RAND);
+  if (omhoog && over >= 0) sleep.main.scrollTop -= Math.ceil(omhoog / 6);
+  else if (omlaag && over <= 0) sleep.main.scrollTop += Math.ceil(omlaag / 6);
+  sleep.beeld = requestAnimationFrame(sleepBeeld);
+}
+document.addEventListener('pointerdown', e => {
+  if (!e.isPrimary || (e.pointerType === 'mouse' && e.button)) return;
+  if (sleep) sleepLos(false);                        // Een sleep die nooit is afgemaakt.
+  const greep = e.target.closest?.('.greep');
+  if (!greep || greep.disabled) return;
+  sleep = { van: +greep.dataset.w, pointer: e.pointerId, y0: e.clientY, y: e.clientY };
+  greep.setPointerCapture(e.pointerId);
+});
+document.addEventListener('pointermove', e => {
+  if (!sleep || e.pointerId !== sleep.pointer) return;
+  sleep.y = e.clientY;
+  if (!sleep.bezig && Math.abs(sleep.y - sleep.y0) > 5) sleepBegin();
+});
+// Loslaten: bewaar de nieuwe volgorde en laat de rij naar zijn plek glijden. Breekt de telefoon het slepen af, dan blijft alles zoals het was.
+function sleepLos(goed) {
+  const s = sleep;
+  if (!s.bezig) { sleep = null; return; }
+  cancelAnimationFrame(s.beeld);
+  sleepZet();
+  sleep = null;
+  veegTik = Date.now();                              // De tik na het slepen telt niet.
+  s.main.classList.remove('ordent');
+  // Is het scherm intussen opnieuw getekend, dan kloppen de rijen niet meer.
+  if (!s.rijen[s.van].isConnected) return;
+  const naar = goed ? s.naar : s.van, zag = s.rijen[s.van].getBoundingClientRect().top;
+  if (naar !== s.van) { verplaats(s.van, naar); bewaarGegevens(); }
+  teken();
+  const rij = document.querySelectorAll('.oefrij')[naar];
+  if (!rij || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  rij.animate([{ transform: `translateY(${zag - rij.getBoundingClientRect().top}px)` }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
+}
+document.addEventListener('pointerup', e => { if (sleep && e.pointerId === sleep.pointer) { sleep.y = e.clientY; sleepLos(true); } });
+document.addEventListener('pointercancel', e => { if (sleep && e.pointerId === sleep.pointer) sleepLos(false); });
+// Zonder slepen: met de pijltjestoetsen als het knopje gekozen is.
+document.addEventListener('keydown', e => {
+  const greep = e.target.closest?.('.greep'), d = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+  if (!greep || !d || sleep) return;
+  e.preventDefault();
+  const van = +greep.dataset.w, naar = van + d;
+  if (naar < 0 || naar >= huidig().items.length) return;
+  verplaats(van, naar);
+  bewaarGegevens();
+  teken();
+  document.querySelectorAll('.greep')[naar].focus();
+});
 
 // Bewaart wat je typt meteen, zonder het scherm opnieuw te tekenen.
 function schemaInvoer(e) {
