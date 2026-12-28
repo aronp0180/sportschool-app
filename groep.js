@@ -1,4 +1,4 @@
-// Groepen: je deelt per oefening je laatste keer en je record, en je totalen per week. Losse trainingen deel je niet.
+// Groepen: je deelt per oefening je laatste keer, je record en je vorige record, en je totalen per week. Losse trainingen deel je niet.
 // Al je groepen, ook Iedereen, zien je schema's, behalve die je privé houdt.
 // De code van een groep is ook de plek in de database. Zonder code is een groep niet te vinden.
 const CODETEKENS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // Zonder I, L, O, 0 en 1, want die lijken op elkaar.
@@ -45,13 +45,15 @@ function mijnWeken() {
 const mijnGedeeldeSchemas = () => G.schemas.filter(s => !s.prive && s.items.length).map(s => ({ id: s.id, naam: s.naam, items: s.items.map(i => ({ id: i.oefening, naam: G.oefeningen[i.oefening].naam, sets: i.sets, reps: i.reps })) }));
 const mijnDeel = () => ({ laatste: mijnOverzicht(), ...mijnWeken(), schemas: mijnGedeeldeSchemas() });
 
+// Je record, met erbij wat je record daarvoor was. De allereerste keer is er geen vorige.
+const recordMetVorige = id => verloop(id).reduce((r, p) => beterDan(p, r) ? { ...p, ...(r && { vorige: { kg: r.kg, reps: r.reps } }) } : r, null);
 // Per oefening de sets van de laatste keer, en je record.
 function mijnOverzicht() {
   const laatste = new Map();
   for (const t of opDatum().reverse()) for (const o of t.oefeningen) {
     if (laatste.has(o.oefening)) continue;
     const { naam, eigen } = G.oefeningen[o.oefening];
-    laatste.set(o.oefening, { id: o.oefening, naam, eigen: !!eigen, datum: t.datum, sets: o.sets.map(s => ({ kg: s.kg, reps: s.reps })), top: record(o.oefening) });
+    laatste.set(o.oefening, { id: o.oefening, naam, eigen: !!eigen, datum: t.datum, sets: o.sets.map(s => ({ kg: s.kg, reps: s.reps })), top: recordMetVorige(o.oefening) });
   }
   return [...laatste.values()];
 }
@@ -78,7 +80,8 @@ function leesLid(d) {
     uid: docId(d), naam: String(d.fields?.naam?.stringValue || 'Naamloos').slice(0, 20),
     laatste: (Array.isArray(lijst) ? lijst : []).filter(x => goedId(x?.id) && typeof x.naam === 'string' && /^\d{4}-\d\d-\d\d$/.test(x.datum)
       && Array.isArray(x.sets) && x.sets.length && x.sets.length < 50 && x.sets.every(s => goedGetal(s?.kg) && goedGetal(s.reps))
-      && goedGetal(x.top?.kg) && goedGetal(x.top.reps) && /^\d{4}-\d\d-\d\d$/.test(x.top.datum)),
+      && goedGetal(x.top?.kg) && goedGetal(x.top.reps) && /^\d{4}-\d\d-\d\d$/.test(x.top.datum)
+      && (x.top.vorige === undefined || (goedGetal(x.top.vorige?.kg) && goedGetal(x.top.vorige.reps)))),
     weken: Object.fromEntries(Object.entries(deel.weken || {}).filter(([w, x]) => /^\d{4}-\d\d-\d\d$/.test(w) && heel(x?.n) && heel(x.kg) && heel(x.r)).slice(-5)),
     reeks: heel(deel.reeks) ? deel.reeks : 0,
     schemas: (Array.isArray(deel.schemas) ? deel.schemas : []).filter(s => s && goedId(s.id) && typeof s.naam === 'string' && Array.isArray(s.items) && s.items.length && s.items.length < 50
@@ -170,7 +173,7 @@ const MATEN = {
 };
 const GETAL = new Intl.NumberFormat('nl-NL');
 const groot = n => GETAL.format(Math.round(n));
-let groepMaat = 'n', groepWeken = 1, groepOefening = null, groepRecord = true;
+let groepMaat = 'n', groepWeken = 1, groepOefening = null, groepRecord = true, groepLid = null;
 
 // De waarde van een lid in deze week, of in de laatste vier weken samen.
 function waardeVan(l, maat) {
@@ -179,16 +182,41 @@ function waardeVan(l, maat) {
   if (maat === 'reeks') return Object.keys(l.weken).some(w => w >= maandagVan(nu, 1)) ? l.reeks : 0;
   return Array.from({ length: groepWeken }, (_, i) => l.weken[maandagVan(nu, i)]?.[maat] || 0).reduce((a, b) => a + b, 0);
 }
+// Bovenaan: hoeveel de groep deze week samen deed, met de vier weken ervoor.
+function samenBlok() {
+  const alle = iedereen(), nu = new Date(), som = (terug, maat) => alle.reduce((a, l) => a + (l.weken[maandagVan(nu, terug)]?.[maat] || 0), 0);
+  const weken = [4, 3, 2, 1, 0].map(terug => ({ van: maandagVan(nu, terug), n: som(terug, 'n') })), hoogste = Math.max(3, ...weken.map(w => w.n)), n = weken[4].n;
+  return `<div class="pad samenblok"><div class="cijfer"><p class="groot">${n}</p><p class="sinds"><b class="op">${groot(som(0, 'kg'))} kg</b>samen getild</p></div>
+    <p class="mut onderschrift">${n === 1 ? 'Training' : 'Trainingen'} van de groep deze week</p>
+    <div><div class="weken vijf" role="img" aria-label="Trainingen van de groep per week: ${weken.map(w => `week van ${kort(w.van)}: ${w.n}`).join(', ')}">${weken.map((w, i) => { const h = Math.max(3, Math.round(w.n / hoogste * 64)); return `<div class="${i === 4 ? 'nu' : ''}"><b>${w.n || ''}</b><svg height="${h}"><rect width="100%" height="${h + 4}" rx="${w.n ? 4 : 1}"/></svg></div>`; }).join('')}</div>
+    <div class="rij weekas"><span>${kort(weken[0].van)}</span><span>deze week</span></div></div></div>`;
+}
+const topTekst = x => x.eigen && !x.top.kg ? `${x.top.reps} keer` : `${kilo(x.top.kg, x.eigen)} × ${x.top.reps}`;
+// Wat je ziet als je op iemand tikt: alle vier de cijfers, en de oefeningen die jullie allebei doen.
+function lidDetail(l) {
+  const ik = iedereen()[0], beide = l.ik ? [] : l.laatste.map(x => ({ x, y: zoekBij(ik.laatste, x) })).filter(p => p.y).slice(0, 4);
+  return `<div class="cijfers">${Object.entries(MATEN).map(([k, m]) => `<div><b>${groot(waardeVan(l, k))}</b><small>${k === 'reeks' ? 'weken op rij' : m.knop.toLowerCase()}</small></div>`).join('')}</div>
+    ${beide.length ? `<table class="beide"><tr><th>Records</th><th>${esc(l.naam)}</th><th>Jij</th></tr>${beide.map(({ x, y }) => `<tr><td>${esc(x.naam)}</td><td>${topTekst(x)}</td><td>${topTekst(y)}</td></tr>`).join('')}</table>` : l.ik ? '' : '<p class="mut geenbeide">Jullie hebben nog geen oefening gemeen.</p>'}`;
+}
 function vergelijkBlok() {
-  const alle = iedereen(), m = MATEN[groepMaat], samen = alle.reduce((a, l) => a + waardeVan(l, 'kg'), 0), keer = alle.reduce((a, l) => a + waardeVan(l, 'n'), 0);
-  const lijst = alle.map(l => ({ ...l, w: waardeVan(l, groepMaat) })).sort((a, b) => b.w - a.w), hoogste = Math.max(1, lijst[0].w);
-  const laatst = l => l.laatste.reduce((d, x) => x.datum > d ? x.datum : d, '');
-  return `<div class="pad"><div class="keus" role="group" aria-label="Periode"><button data-doe="gWeken" data-w="1" aria-pressed="${groepWeken === 1}">Deze week</button><button data-doe="gWeken" data-w="4" aria-pressed="${groepWeken === 4}">4 weken</button></div>
-    <div><p class="mut">Totaal getild door de groep</p><p class="groot samen">${groot(samen)} kg</p><p class="mut">Alle sets van iedereen opgeteld, uit ${keer} ${keer === 1 ? 'training' : 'trainingen'}.</p></div>
-    <h2 class="ruim">Ranglijst</h2>
-    <div class="keus vier" role="group" aria-label="Wat wil je vergelijken">${Object.entries(MATEN).map(([k, x]) => `<button data-doe="gMaat" data-w="${k}" aria-pressed="${k === groepMaat}">${x.knop}</button>`).join('')}</div>
-    <ol class="rang">${kopEnIk(lijst).map(l => `<li class="${l.ik ? 'ik' : ''}"><div class="rij"><b>${l.plek}. ${l.ik ? 'Jij' : esc(l.naam)}</b><span>${m.tekst(l.w)}</span></div><div class="staaf"><svg width="${l.w / hoogste * 100}%" height="8" aria-hidden="true"><rect width="100%" height="8" rx="4"/></svg></div><small>${laatst(l) ? `Laatst getraind: ${dagenTerug(laatst(l))}` : 'Nog niet getraind'}</small></li>`).join('')}</ol>
+  const m = MATEN[groepMaat], lijst = iedereen().map(l => ({ ...l, w: waardeVan(l, groepMaat) })).sort((a, b) => b.w - a.w), hoogste = Math.max(1, lijst[0].w);
+  const laatst = l => l.laatste.reduce((d, x) => x.datum > d ? x.datum : d, ''), periode = (w, t) => `<button data-doe="gWeken" data-w="${w}" aria-pressed="${groepWeken === w}">${t}</button>`;
+  return `<div class="pad"><div class="rij"><h2>Ranglijst</h2><div class="periode" role="group" aria-label="Periode">${periode(1, 'Deze week')}${periode(4, '4 weken')}</div></div>
+    <div class="keus vier maten" role="group" aria-label="Wat wil je vergelijken">${Object.entries(MATEN).map(([k, x]) => `<button data-doe="gMaat" data-w="${k}" aria-pressed="${k === groepMaat}">${x.knop}</button>`).join('')}</div>
+    <ol class="stlijst rang">${kopEnIk(lijst).map(l => {
+      const open = groepLid === l.uid;
+      return `<li class="st ${open ? 'open' : ''} ${l.ik ? 'ik' : ''}"><button class="stkop" data-doe="gLid" data-w="${esc(l.uid)}" aria-expanded="${open}"><span class="plek">${l.plek}</span><span class="stnaam"><b>${l.ik ? 'Jij' : esc(l.naam)}</b><small>${laatst(l) ? `Laatst: ${dagenTerug(laatst(l))}` : 'Nog niet getraind'}</small></span><span class="stand2">${m.tekst(l.w)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="staaf"><svg width="${l.w / hoogste * 100}%" height="4" aria-hidden="true"><rect width="100%" height="4" rx="2"/></svg></div>${open ? lidDetail(l) : ''}</li>`;
+    }).join('')}</ol>
     <p class="mut klein13">${m.uitleg}${groepMaat === 'reeks' ? '' : groepWeken === 1 ? ' Vanaf maandag.' : ' Deze week en de drie ervoor.'}</p></div>`;
+}
+// De nieuwste records van de laatste twee weken. Iemands eerste keer telt niet mee.
+function recordsBlok() {
+  const nu = new Date(), vandaag = dagSleutel(nu), grens = dagSleutel(new Date(nu.getFullYear(), nu.getMonth(), nu.getDate() - 13));
+  const lijst = iedereen().flatMap(l => l.laatste.filter(x => x.top.vorige && x.top.datum >= grens && x.top.datum <= vandaag).map(x => ({ l, x }))).sort((a, b) => a.x.top.datum < b.x.top.datum ? 1 : a.x.top.datum > b.x.top.datum ? -1 : 0).slice(0, 5);
+  if (!lijst.length) return '';
+  const erbij = ({ kg, reps, vorige }) => kg > vorige.kg ? `+${getal(Math.round((kg - vorige.kg) * 100) / 100)} kg` : `+${reps - vorige.reps} ${reps - vorige.reps === 1 ? 'herhaling' : 'herhalingen'}`;
+  return `<div class="pad"><h2>Nieuwe records</h2><ul class="stlijst nieuws">${lijst.map(({ l, x }) => `<li class="st"><span class="stdag"><b>${+x.top.datum.slice(8)}</b>${MAAND.format(dagVan(x.top.datum))}</span><span class="stnaam"><b>${l.ik ? 'Jij' : esc(l.naam)}</b><small>${esc(x.naam)}</small></span><span class="keer"><strong>${topTekst(x)}</strong><small>${erbij(x.top)}</small></span></li>`).join('')}</ul></div>`;
 }
 // Alle oefeningen die iemand in de groep deed. Wat de meeste mensen deden, staat bovenaan.
 function groepsOefeningen() {
@@ -216,8 +244,9 @@ function groepScherm() {
     ${A.uid ? '' : '<button class="go" data-doe="aMaak">Account maken</button>'}<button class="${A.uid ? 'go' : 'alt'}" data-doe="aInlog">Inloggen</button></div>`;
   const naam = G.naam ? '' : `<label class="mut">Je naam in de groep<input class="veld" id="gik" maxlength="20" autocomplete="name" value="${esc(groepVeld.ik ?? '')}"></label>`;
   const uit = groepNu(), algemeen = keuzeNu() === 'algemeen';
-  const ziet = `<p class="mut">De groep ziet je naam, je totalen per week en per oefening je record en je laatste keer. Ook je schema's worden gedeeld, zonder gewichten. Wil je dat niet, houd een schema dan privé bij Aanpassen.${algemeen ? ' Iedereen met een account kan lid worden en dit dan zien.' : ''}</p>`;
-  const boven = `${uit ? kop(algemeen ? 'Alle gebruikers' : 'Jouw groep', esc(uit.naam)) : kop('', 'Train samen')}<div class="pad wissel">${groepWissel()}</div>`;
+  const ziet = `<p class="mut">De groep ziet je naam, je totalen per week en per oefening je record, je vorige record en je laatste keer. Ook je schema's worden gedeeld, zonder gewichten. Wil je dat niet, houd een schema dan privé bij Aanpassen.${algemeen ? ' Iedereen met een account kan lid worden en dit dan zien.' : ''}</p>`;
+  const deel = algemeen ? '' : '<button class="rond" data-doe="gDeel" aria-label="Uitnodiging delen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9.5" cy="8" r="4"/><path d="M2.5 20.5c.5-4 3.3-6 7-6s6.5 2 7 6M19 7v6M16 10h6"/></svg></button>';
+  const boven = `${uit ? `<div class="top"><div class="rij hoog"><h1 class="groepnaam">${esc(uit.naam)}</h1>${deel}</div></div>` : kop('', 'Train samen')}<div class="pad wissel">${groepWissel()}</div>`;
   if (!uit && algemeen) return `${boven}<div class="pad">${naam}${fout}<p>Vergelijk jezelf met iedereen die TrainClub gebruikt en ook lid is geworden.</p>
     <button class="go" data-doe="gAlgemeen" ${groepBezig ? 'disabled' : ''}>${groepBezig ? 'Even geduld...' : 'Lid worden'}</button>${ziet}</div>`;
   if (!uit) return `${boven}<div class="pad">${naam}${fout}
@@ -225,11 +254,14 @@ function groepScherm() {
     <button class="go" data-doe="gWord" ${groepBezig ? 'disabled' : ''}>${groepBezig ? 'Even geduld...' : 'Lid worden'}</button>
     <h2 class="ruim">Zelf beginnen</h2><input class="veld" id="gnaam" aria-label="Naam van je groep" placeholder="Naam van je groep" maxlength="30" autocomplete="off" value="${esc(groepVeld.naam)}">
     <button class="alt" data-doe="gMaak" ${groepBezig ? 'disabled' : ''}>Groep maken</button>${ziet}</div>`;
-  return `${boven}${vergelijkBlok()}${oefeningBlok()}<div class="pad">
+  const nodig = algemeen ? '' : `<h2>Uitnodigen</h2><p class="groepcode" aria-label="Code van de groep">${toonCode(uit.id)}</p>
+    <button class="go" data-doe="gDeel">Uitnodiging delen</button>`;
+  // Ben je nog alleen, dan staat uitnodigen bovenaan.
+  const alleen = !algemeen && standNu() && iedereen().length === 1;
+  return `${boven}${alleen ? `<div class="pad"><p>Je bent nog de enige in deze groep. Deel de code en vergelijk jullie trainingen.</p>${nodig}</div>` : ''}${samenBlok()}${vergelijkBlok()}${recordsBlok()}${oefeningBlok()}<div class="pad">
     ${groepFout ? '<p class="mut">Ophalen lukt nu niet. Je ziet de laatst bekende stand.</p>' : ''}
     ${algemeen && standNu() && !groepFout ? `<p class="mut klein13">De anderen worden hier één keer per uur bijgewerkt, voor het laatst op ${new Date(standNu().tijd).toLocaleString('nl-NL', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}. Je eigen stand klopt altijd.</p>` : ''}
-    ${algemeen ? '' : `<h2 class="ruim">Uitnodigen</h2><p class="groepcode" aria-label="Code van de groep">${toonCode(uit.id)}</p>
-    <button class="go" data-doe="gDeel">Uitnodiging delen</button>`}
+    ${alleen ? '' : nodig}
     <button class="alt" data-doe="gVerlaat" ${groepBezig ? 'disabled' : ''}>${zekerVerlaat ? 'Zeker weten? Tik nog een keer' : 'Groep verlaten'}</button></div>`;
 }
 // Scherm "Uit je groep": de schema's die anderen in je groepen delen. Met één tik zet je er een kopie van bij je eigen schema's.
@@ -324,13 +356,14 @@ Object.assign(DOE, {
     for (const l of vriendenMetSchemas()) for (const s of l.schemas) if (vanWie(l, s) === b.dataset.w) toast(`${neemVanVriend(l, s)} staat bij je schema's`);
   },
   vPrive() { const s = huidig(); if (s.prive) delete s.prive; else s.prive = true; },
-  gKies(b) { groepKeuze = b.dataset.w; groepMelding = ''; groepFout = false; groepOefening = null; haalGroep(); },
+  gKies(b) { groepKeuze = b.dataset.w; groepMelding = ''; groepFout = false; groepOefening = groepLid = null; haalGroep(); },
   gAlgemeen() {
     groepKlus(async () => { await zetGroep(ALGEMEEN.id, ALGEMEEN.naam, pakNaam()); toast('Je doet mee met iedereen'); });
     return false;
   },
   gWeken(b) { groepWeken = +b.dataset.w; },
   gMaat(b) { groepMaat = b.dataset.w; },
+  gLid(b) { groepLid = groepLid === b.dataset.w ? null : b.dataset.w; },
   gRecord() { groepRecord = true; },
   gLaatst() { groepRecord = false; },
   gWord() {
