@@ -3,6 +3,7 @@
 import { T, V, M, blok, deel, maakPoppetje, lees, tussen, glad } from './lijf.js';
 import { SPUL } from './spullen.js';
 import { BEWEGING } from './bewegingen.js';
+import { SPIER } from './spieren.js';
 const RAD = Math.PI / 180, B0 = .1;
 
 let letters = null;
@@ -54,6 +55,7 @@ export async function toon3D(canvas, id, { stil = false, mini } = {}) {
   Object.assign(licht.shadow.camera, { left: -1.9, right: 1.9, top: 2, bottom: -1.9, near: 1, far: 10 });
   const rand = new T.DirectionalLight('#ffd9c0', .9); rand.position.set(-3, 2.2, -1.2);
   const pop = await maakPoppetje(), g = new T.Group(); g.rotation.y = (o.draai ?? 0) * RAD; g.add(pop); scene.add(g); g.updateMatrixWorld();
+  if (mini === undefined) pop.spieren(SPIER[id]);   // de kleine plaatjes in de lijsten blijven rustig
   const film = zetKlaar(o, g, pop);
 
   // De camera zoekt zelf de afstand waarop de hele beweging in beeld past, met boven ruimte voor het logo.
@@ -85,5 +87,5 @@ export async function toon3D(canvas, id, { stil = false, mini } = {}) {
   canvas.addEventListener('pointerup', () => { if (sleep && !sleep.ver) { loopt = !loopt; canvas.dataset.stil = loopt ? '' : '1'; } sleep = null; }); canvas.addEventListener('pointercancel', nietWeg);
   const ro = new ResizeObserver(meet); ro.observe(canvas); meet();
   if (!canvas.dataset.test) id2 = requestAnimationFrame(lus);
-  return { teken, standOp, rond, n: film.n, J5, kijk(a, e, d) { az = a; el = e; if (d) afst = d; }, stop() { cancelAnimationFrame(id2); ro.disconnect(); scene.traverse(q => { q.geometry?.dispose(); q.material?.map?.dispose(); q.skeleton?.dispose(); }); r.dispose(); r.forceContextLoss(); } };
+  return { teken, standOp, rond, n: film.n, J5, spieren: c => pop.spieren(c), kijk(a, e, d) { az = a; el = e; if (d) afst = d; }, stop() { cancelAnimationFrame(id2); ro.disconnect(); scene.traverse(q => { q.geometry?.dispose(); q.material?.map?.dispose(); q.skeleton?.dispose(); }); r.dispose(); r.forceContextLoss(); } };
 }

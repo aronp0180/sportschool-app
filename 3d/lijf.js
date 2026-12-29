@@ -25,6 +25,10 @@ function buig(van, naar, l1, l2, pool) {
   return { mid: van.clone().addScaledVector(d, a).addScaledVector(p, h), eind: van.clone().addScaledVector(d, D) };
 }
 
+// De spieren die kunnen kleuren, elk met een letter. De letters per oefening staan in spieren.js.
+// b borst, k buik, z zijkant buik, l brede rugspier, r bovenrug, m monnikskapspier, o onderrug, f y a schouder voor, opzij en achter,
+// c biceps, t triceps, u onderarm, g billen, q voorkant bovenbeen, h hamstrings, i binnenkant bovenbeen, e buitenkant heup, w kuit, n scheen.
+const SPIEREN = 'bkzlrmofyactugqhiewn';
 let bestand = null;   // één keer ophalen, daarna hergebruiken
 async function maakPoppetje() {
   const buf = await (bestand ??= fetch(new URL('poppetje.bin', import.meta.url)).then(r => { if (!r.ok) throw Error('poppetje ' + r.status); return r.arrayBuffer(); }).catch(e => { bestand = null; throw e; })), kop = new Uint32Array(buf, 0, 2), n = kop[0], m = kop[1];
@@ -34,15 +38,48 @@ async function maakPoppetje() {
   g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3, true));
   g.setAttribute('skinIndex', new T.BufferAttribute(bi, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(bw, 4, true)); g.setIndex(new T.BufferAttribute(idx, 1));
   const mat = new T.MeshStandardMaterial({ color: '#dcdad5', roughness: .62 });
-  // Broekje en schoenen zijn kleur op het lijf, met een scherpe rand.
+  // Broekje en schoenen zijn kleur op het lijf, met een scherpe rand. De spieren die werken kleuren oranje.
+  // Elke spier is een vlek op het lijf in rust: een stuk hoogte, een stuk breedte en een kant (voor, achter, binnen of buiten).
+  const spier = { value: new Array(SPIEREN.length).fill(0) };
   mat.onBeforeCompile = s => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRust;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRust=position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRust;').replace('#include <color_fragment>', `
+    s.uniforms.uS = spier;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRust;varying vec3 vRustN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRust=position;vRustN=normal;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vRust;varying vec3 vRustN;uniform float uS[${SPIEREN.length}];
+      float op(float a,float b,float x){return smoothstep(a,b,x);}
+      float stuk(float a,float b,float w,float x){return smoothstep(a-w,a+w,x)*(1.-smoothstep(b-w,b+w,x));}
+      float rond(vec2 p,vec2 c,vec2 r){return 1.-smoothstep(.72,1.,length((p-c)/r));}`).replace('#include <color_fragment>', `
       float e=fwidth(vRust.y)+.0004,ro=1.-step(.25,abs(vRust.x));
       float broek=smoothstep(.655-e,.655+e,vRust.y)*(1.-smoothstep(1.035-e,1.035+e,vRust.y))*ro;
       float band=smoothstep(1.012-e,1.012+e,vRust.y)*broek;
       float schoen=1.-smoothstep(.118-e,.118+e,vRust.y),zool=1.-smoothstep(.022-e,.022+e,vRust.y);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.030,.030,.034),broek);
+      vec3 q=vec3(abs(vRust.x),vRust.yz),nr=normalize(vRustN);float y=q.y,ax=q.x,nz=nr.z,nx=nr.x*sign(vRust.x),romp=1.-step(.2,ax),arm=1.-romp;
+      float voor=op(.15,.45,nz),achter=1.-op(-.45,-.1,nz);
+      vec3 sd=q-vec3(.2,1.43,-.005);float delt=1.-op(.065,.1,length(sd));
+      vec3 ar=q-vec3(${R.SH.toArray().map(v => v.toFixed(4))});float s1=dot(ar,vec3(${R.U.toArray().map(v => v.toFixed(4))})),s2=dot(q-vec3(${R.EL.toArray().map(v => v.toFixed(4))}),vec3(${R.F.toArray().map(v => v.toFixed(4))}));
+      float kant=dot(ar,vec3(${R.F.clone().addScaledVector(R.U, -R.F.dot(R.U)).normalize().toArray().map(v => v.toFixed(4))})),boven=arm*op(.07,.11,s1)*(1.-op(-.02,.01,s2));
+      float sp=0.;
+      sp=max(sp,uS[0]*rond(q.xy,vec2(.09,1.335),vec2(.125,.105))*voor*romp);
+      sp=max(sp,uS[1]*stuk(1.06,1.225,.045,y)*(1.-op(.03,.1,ax))*voor);
+      sp=max(sp,uS[2]*stuk(1.05,1.23,.035,y)*op(.07,.115,ax)*op(-.55,-.15,nz)*romp);
+      sp=max(sp,uS[3]*rond(q.xy,vec2(.115,1.235),vec2(.095,.16))*(1.-op(-.1,.3,nz))*romp);
+      sp=max(sp,uS[4]*rond(q.xy,vec2(0.,1.37),vec2(.16,.1))*achter);
+      sp=max(sp,uS[5]*rond(q.xy,vec2(.065,1.485),vec2(.1,.07))*max(1.-op(0.,.4,nz),op(.6,.85,nr.y)*(1.-op(.03,.07,q.z))));
+      sp=max(sp,uS[6]*rond(q.xy,vec2(0.,1.11),vec2(.095,.085))*achter);
+      sp=max(sp,uS[7]*delt*op(-.005,.04,sd.z));
+      sp=max(sp,uS[8]*delt*(1.-op(.02,.06,abs(sd.z))));
+      sp=max(sp,uS[9]*delt*op(-.005,.04,-sd.z));
+      sp=max(sp,uS[10]*boven*op(-.018,.018,kant));
+      sp=max(sp,uS[11]*boven*(1.-op(-.018,.018,kant)));
+      sp=max(sp,uS[12]*arm*op(0.,.05,s2)*(1.-op(.19,.24,s2)));
+      sp=max(sp,uS[13]*rond(q.xy,vec2(.088,.9),vec2(.115,.115))*(1.-op(-.15,.3,nz))*romp);
+      sp=max(sp,uS[14]*stuk(.53,.9,.04,y)*op(-.35,.1,nz)*op(-.65,-.25,nx));
+      sp=max(sp,uS[15]*stuk(.53,.84,.04,y)*(1.-op(-.35,.05,nz)));
+      sp=max(sp,uS[16]*stuk(.56,.88,.04,y)*(1.-op(-.55,-.15,nx)));
+      sp=max(sp,uS[17]*stuk(.83,1.,.04,y)*op(.25,.6,nx)*romp);
+      sp=max(sp,uS[18]*stuk(.23,.45,.04,y)*(1.-op(.1,.6,nz)));
+      sp=max(sp,uS[19]*stuk(.16,.44,.04,y)*op(.2,.55,nz));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.09,0.),sp*.92);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.030,.030,.034),broek*(1.-.6*op(.45,1.,sp)));
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.09,0.),max(band,schoen));
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.85),zool);`);
   };
@@ -51,6 +88,8 @@ async function maakPoppetje() {
   const mesh = new T.SkinnedMesh(g, mat); mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true;
   lijst.forEach((b, i) => { b.position.copy(rust[i]); mesh.add(b); }); mesh.updateMatrixWorld(true);
   mesh.bind(new T.Skeleton(lijst));
+  // 'b/tf' kleurt de borst vol en de triceps en de voorkant van de schouders licht.
+  mesh.spieren = (code = '') => { const [hoofd, hulp = ''] = code.split('/'); spier.value.fill(0); for (const c of hulp) spier.value[SPIEREN.indexOf(c)] = .4; for (const c of hoofd) spier.value[SPIEREN.indexOf(c)] = 1; };
 
 
   // Zet het poppetje in een houding (zie bewegingen.js) en geeft de plek van alle gewrichten terug, voor de spullen.
