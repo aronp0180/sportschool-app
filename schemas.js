@@ -83,10 +83,10 @@ function schemaScherm() {
   return `<div class="top"><h1>Schema's</h1></div><div class="pad">
     ${G.schemas.length ? '<button class="go" id="nieuwknop" data-doe="sNieuw" aria-haspopup="dialog">Nieuw schema</button>' : `<p class="mut">Je hebt nog geen schema. Hoe wil je beginnen?</p>${nieuwKeuzes()}`}
     ${G.schemas.length ? `<div class="rij kop"><h2>Mijn schema's</h2><button class="link" data-doe="sOpruimen">${opruimen ? 'Klaar' : 'Verwijderen'}</button></div>` : ''}
-    ${G.schemas.map(x => { const open = veegOpen === x.id; return `<div class="veeg${open ? ' open' : ''}" data-veeg="${esc(x.id)}"><button class="veegweg" data-doe="sVeegWeg" data-w="${esc(x.id)}" ${open ? '' : 'tabindex="-1" aria-hidden="true"'}>Verwijder</button>
-      <div class="item rij"><div><b class="lid">${esc(x.naam)}</b><p class="mut">${x.items.map(i => esc(G.oefeningen[i.oefening].naam)).join(', ') || 'Nog geen oefeningen'}</p></div>
-      ${opruimen ? `<button class="alt klein rood" data-doe="sWeg" data-w="${esc(x.id)}" aria-label="${esc(x.naam)} verwijderen">${zekerSchema === x.id ? 'Zeker?' : 'Verwijder'}</button>` : `<button class="alt klein" data-doe="open" data-w="${esc(x.id)}">Aanpassen</button>`}</div></div>`; }).join('')}
-    ${G.schemas.length && !opruimen ? '<p class="mut klein13">Veeg een schema naar links om het te verwijderen.</p>' : ''}</div>${scherm.nieuw && G.schemas.length ? nieuwBlad() : ''}`;
+    ${G.schemas.map(x => { const open = veegOpen === x.id, wat = x => x.items.map(i => esc(G.oefeningen[i.oefening].naam)).join(', ') || 'Nog geen oefeningen'; return `<div class="veeg${open ? ' open' : ''}" data-veeg="${esc(x.id)}"><button class="veegweg" data-doe="sVeegWeg" data-w="${esc(x.id)}" ${open ? '' : 'tabindex="-1" aria-hidden="true"'}>Verwijder</button>
+      ${opruimen ? `<div class="item rij"><div><b class="lid">${esc(x.naam)}</b><p class="mut">${wat(x)}</p></div><button class="alt klein rood" data-doe="sWeg" data-w="${esc(x.id)}" aria-label="${esc(x.naam)} verwijderen">${zekerSchema === x.id ? 'Zeker?' : 'Verwijder'}</button></div>`
+        : `<button class="item rij schemarij" data-doe="open" data-w="${esc(x.id)}" aria-label="${esc(x.naam)} aanpassen"><span><b class="lid">${esc(x.naam)}</b><span class="mut">${wat(x)}</span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`}</div>`; }).join('')}
+    ${G.schemas.length && !opruimen ? '<p class="mut klein13">Tik op een schema om het aan te passen. Veeg naar links om het te verwijderen.</p>' : ''}</div>${scherm.nieuw && G.schemas.length ? nieuwBlad() : ''}`;
 }
 
 // Zet de knop Verwijder van één schema in beeld, of van geen enkel. Zonder het scherm opnieuw te tekenen, zodat het schuiven soepel blijft.
@@ -116,7 +116,7 @@ function haalSchemaWeg(id) {
 }
 
 // Het vinkje om een schema niet te delen, bij Aanpassen. Zonder groep is er niets te delen.
-const deelMet = () => { const n = mijnVrienden().length; return [...(n ? [n === 1 ? esc(mijnVrienden()[0].naam) : n + ' groepen'] : []), ...(G.algemeen ? ['Iedereen'] : [])].join(' en '); };
+const deelMet = () => { const n = mijnVrienden().length; return [...(n ? [n === 1 ? esc(mijnVrienden()[0].naam) : n + ' groepen'] : []), ...(G.algemeen ? [ALGEMEEN.naam] : [])].join(' en '); };
 const priveVink = s => A.uid && mijnGroepen().length ? `<button class="rij deelknop" role="checkbox" aria-checked="${!!s.prive}" data-doe="vPrive"><span>Schema privé houden<small class="mut">${s.prive ? 'Alleen jij ziet dit schema.' : `Nu zichtbaar voor ${deelMet()}, zonder je gewichten.`}</small></span><svg class="vink" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>` : '';
 
 function bewerkScherm(s) {
