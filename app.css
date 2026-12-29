@@ -157,7 +157,9 @@ h1{font-size:46px;line-height:1.1}h2{font-size:25px;line-height:1.15}
 @media(prefers-reduced-motion:reduce){.blad{animation:none}}
 .google{width:100%;min-height:58px;display:flex;align-items:center;justify-content:center;gap:12px;border-radius:29px;background:#fff;color:#1f1f1f;font-weight:600;font-size:17px}.google svg{width:22px;height:22px;flex:none}.google:disabled{opacity:.5}
 .of{text-align:center}
-.keus.vier{grid-template-columns:repeat(4,1fr)}.keus.vier button{font-size:15px;padding:0}
+.keus.vier{grid-template-columns:repeat(4,1fr)}.keus.drie{grid-template-columns:auto auto auto}.keus.drie button{font-size:15px;padding:0 8px}@media(max-width:350px){.keus.drie button{font-size:13px;padding:0 5px}}
+/* PR invullen op het PR-bord van de groep. */
+.prvorm{margin-top:14px}.prvorm label{display:block;margin-bottom:8px;font-size:15px}.prvorm .rij{gap:10px}.prvorm .veld{flex:1;min-width:0;padding-right:16px;background-image:none}.prvorm .go{margin:0;min-height:52px;padding:0 22px;font-size:17px}.prvorm .link{position:static;min-height:44px;padding:0;min-width:0}.keus.vier button{font-size:15px;padding:0}
 /* Lichaamsgewicht op het dashboard: het invoervak met de knop ernaast, en de lijst met metingen. */
 .weeg{display:flex;gap:8px;margin-top:6px}.weeg .veld{flex:1;min-width:0}.weeg .alt{min-width:104px}.meting span{flex:1}.meting .link{min-width:88px;padding-left:16px;text-align:right}
 

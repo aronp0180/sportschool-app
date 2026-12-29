@@ -43,7 +43,18 @@ function mijnWeken() {
 }
 // Startgewichten gaan niet mee, want die zijn voor iedereen anders.
 const mijnGedeeldeSchemas = () => G.schemas.filter(s => !s.prive && s.items.length).map(s => ({ id: s.id, naam: s.naam, items: s.items.map(i => ({ id: i.oefening, naam: G.oefeningen[i.oefening].naam, sets: i.sets, reps: i.reps })) }));
-const mijnDeel = () => ({ laatste: mijnOverzicht(), ...mijnWeken(), schemas: mijnGedeeldeSchemas() });
+const mijnDeel = () => ({ laatste: mijnOverzicht(), ...mijnWeken(), schemas: mijnGedeeldeSchemas(), een: mijnEen() });
+
+// Het PR-bord (sinds versie 81): per oefening het zwaarste gewicht dat je één keer tilde. Een set van 1 herhaling telt vanzelf mee.
+// Een max die je buiten de app haalde, vul je zelf in. Die staat bij de oefening zelf (pr) en gaat zo mee naar je account en je andere apparaten.
+// Het telt niet mee in de ranglijst: daar gaat het om trainingen.
+const DATUM = /^\d{4}-\d\d-\d\d$/;
+function mijnEen() {
+  const uit = new Map(), zet = (id, kg, datum) => { if (kg > 0 && !(uit.get(id)?.kg >= kg)) uit.set(id, { kg, datum }); };
+  for (const t of opDatum()) for (const o of t.oefeningen) for (const x of o.sets) if (x.reps === 1) zet(o.oefening, x.kg, t.datum);
+  for (const [id, o] of Object.entries(G.oefeningen)) if (goedGetal(o.pr?.kg) && DATUM.test(o.pr.datum)) zet(id, o.pr.kg, o.pr.datum);
+  return [...uit].map(([id, e]) => ({ id, naam: G.oefeningen[id].naam, eigen: !!G.oefeningen[id].eigen, ...e }));
+}
 
 // Je record, met erbij wat je record daarvoor was. De allereerste keer is er geen vorige.
 const recordMetVorige = id => verloop(id).reduce((r, p) => beterDan(p, r) ? { ...p, ...(r && { vorige: { kg: r.kg, reps: r.reps } }) } : r, null);
@@ -84,6 +95,7 @@ function leesLid(d) {
       && (x.top.vorige === undefined || (goedGetal(x.top.vorige?.kg) && goedGetal(x.top.vorige.reps)))),
     weken: Object.fromEntries(Object.entries(deel.weken || {}).filter(([w, x]) => /^\d{4}-\d\d-\d\d$/.test(w) && heel(x?.n) && heel(x.kg) && heel(x.r)).slice(-5)),
     reeks: heel(deel.reeks) ? deel.reeks : 0,
+    een: (Array.isArray(deel.een) ? deel.een : []).filter(x => typeof x?.naam === 'string' && x.naam.trim() && goedId(x.id) && goedGetal(x.kg) && x.kg > 0 && DATUM.test(x.datum)).slice(0, 500),
     schemas: (Array.isArray(deel.schemas) ? deel.schemas : []).filter(s => s && goedId(s.id) && typeof s.naam === 'string' && Array.isArray(s.items) && s.items.length && s.items.length < 50
       && s.items.every(i => i && goedId(i.id) && typeof i.naam === 'string' && i.naam.trim() && heel(i.sets) && i.sets > 0 && i.sets <= 10 && heel(i.reps) && i.reps <= 50)).slice(0, 30)
   };
@@ -142,6 +154,9 @@ function groepBij(o, opRecord) {
     .map(l => ({ ...l, beste: opRecord ? l.keer.top : besteVan(l.keer.sets), dag: opRecord ? l.keer.top.datum : l.keer.datum }))
     .sort((a, b) => beterDan(a.beste, b.beste) ? -1 : beterDan(b.beste, a.beste) ? 1 : 0);
 }
+// Iedereen in de groep met een PR van één herhaling op deze oefening, de zwaarste bovenaan. Bij gelijk gewicht wie het eerst was.
+// Wat op de telefoon bewaard is van voor versie 81, heeft nog geen lijst "een".
+const groepEenBij = o => iedereen().map(l => ({ ...l, e: zoekBij(l.een || [], o) })).filter(l => l.e).sort((a, b) => b.e.kg - a.e.kg || (a.e.datum < b.e.datum ? -1 : 1));
 const kilo = (kg, eigen) => (eigen ? '+' : '') + getal(kg) + ' kg';
 function setsKort({ sets: L, eigen }) {
   const gelijk = L.every(s => s.kg === L[0].kg), los = s => eigen && !s.kg ? `${s.reps}` : `${getal(s.kg)} × ${s.reps}`;
@@ -174,7 +189,8 @@ const MATEN = {
 };
 const GETAL = new Intl.NumberFormat('nl-NL');
 const groot = n => GETAL.format(Math.round(n));
-let groepMaat = 'n', groepWeken = 1, groepOefening = null, groepRecord = true, groepLid = null;
+// groepEen: het PR-bord van één herhaling staat aan. groepPr: de tekst in het veld PR invullen, of null als dat dicht is.
+let groepMaat = 'n', groepWeken = 1, groepOefening = null, groepRecord = true, groepLid = null, groepEen = false, groepPr = null, prFout = '';
 
 // De waarde van een lid in deze week, of in de laatste vier weken samen.
 function waardeVan(l, maat) {
@@ -223,21 +239,39 @@ function recordsBlok() {
 }
 // Alle oefeningen die iemand in de groep deed. Wat de meeste mensen deden, staat bovenaan.
 function groepsOefeningen() {
-  const uit = [];
-  for (const l of iedereen()) for (const x of l.laatste) {
-    const al = uit.find(u => zelfdeNaam(u.naam, x.naam) || (u.id === x.id && /^b\d+$/.test(x.id)));
-    if (al) al.n++; else uit.push({ id: x.id, naam: x.naam, n: 1 });
+  const uit = [], zelfde = (u, x) => zelfdeNaam(u.naam, x.naam) || (u.id === x.id && /^b\d+$/.test(x.id));
+  for (const l of iedereen()) {
+    const gehad = [];   // Iemand telt per oefening één keer, ook als hij er een training én een ingevulde PR van heeft.
+    for (const x of [...l.laatste, ...(l.een || [])]) {
+      if (gehad.some(g => zelfde(g, x))) continue;
+      gehad.push(x);
+      const al = uit.find(u => zelfde(u, x));
+      if (al) al.n++; else uit.push({ id: x.id, naam: x.naam, n: 1 });
+    }
   }
   return uit.sort((a, b) => b.n - a.n || OP_NAAM.compare(a.naam, b.naam));
 }
+const gekozenGroepsOefening = () => { const alle = groepsOefeningen(); return alle.find(x => x.id === groepOefening) || alle[0]; };
 function oefeningBlok() {
   const alle = groepsOefeningen();
   if (!alle.length) return '';
   const o = alle.find(x => x.id === groepOefening) || alle[0], lijst = groepBij(o, groepRecord);
+  const keus = (doe, aan, tekst) => `<button data-doe="${doe}" aria-pressed="${aan}">${tekst}</button>`;
   return `<div class="pad"><h2>Per oefening</h2>
     <select class="veld" id="goefening" aria-label="Kies een oefening">${alle.map(x => `<option value="${esc(x.id)}" ${x === o ? 'selected' : ''}>${esc(x.naam)}${x.n > 1 ? ` (${x.n})` : ''}</option>`).join('')}</select>
-    <div class="keus" role="group" aria-label="Wat wil je zien"><button data-doe="gRecord" aria-pressed="${groepRecord}">Record</button><button data-doe="gLaatst" aria-pressed="${!groepRecord}">Laatste keer</button></div>
-    ${standLijst(lijst, groepRecord)}</div>`;
+    <div class="keus drie" role="group" aria-label="Wat wil je zien">${keus('gRecord', groepRecord && !groepEen, 'Record')}${keus('gLaatst', !groepRecord && !groepEen, 'Laatste keer')}${keus('gEen', groepEen, '1 herhaling')}</div>
+    ${groepEen ? eenBlok(o) : lijst.length ? standLijst(lijst, groepRecord) : '<p class="mut">Hier heeft nog niemand een training van.</p>'}</div>`;
+}
+// Mijn eigen oefening die bij een oefening uit de groep hoort, als ik die al heb.
+const mijnIdBij = o => Object.keys(G.oefeningen).find(id => zelfdeNaam(G.oefeningen[id].naam, o.naam)) || (/^b\d+$/.test(o.id) && G.oefeningen[o.id] ? o.id : undefined);
+function eenBlok(o) {
+  const lijst = groepEenBij(o), eigen = G.oefeningen[mijnIdBij(o)]?.pr;
+  const rijen = kopEnIk(lijst).map(l => `<li class="${l.ik ? 'ik' : ''}"><i>${l.plek}</i><span><b>${l.ik ? 'Jij' : esc(l.naam)}</b><small>${dagenTerug(l.e.datum)}</small></span><span class="keer"><strong>${kilo(l.e.kg, l.e.eigen)}</strong></span></li>`).join('');
+  const vorm = groepPr === null ? `<button class="alt" data-doe="gPrOpen">${eigen ? 'Mijn PR aanpassen' : 'PR invullen'}</button>`
+    : `<div class="prvorm"><label class="mut" for="gpr">Je zwaarste enkele herhaling op ${esc(o.naam)}, in kilo</label><div class="rij"><input class="veld" id="gpr" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" placeholder="Kilo" value="${esc(groepPr)}"><button class="go klein" data-doe="gPrBewaar">Bewaren</button></div>
+      ${prFout ? `<p role="alert">${esc(prFout)}</p>` : ''}<div class="rij">${eigen ? '<button class="link" data-doe="gPrWeg">Ingevulde PR wissen</button>' : '<span></span>'}<button class="link" data-doe="gPrDicht">Annuleren</button></div></div>`;
+  return `${lijst.length ? `<ol class="stand">${rijen}</ol>` : '<p class="mut">Hier staat nog geen PR van één herhaling.</p>'}
+    <p class="mut klein13">Het zwaarste gewicht dat je één keer tilde. Een set van 1 herhaling telt vanzelf mee. Haalde je je max buiten de app, vul hem dan zelf in.</p>${vorm}`;
 }
 
 function groepScherm() {
@@ -359,7 +393,7 @@ Object.assign(DOE, {
     for (const l of vriendenMetSchemas()) for (const s of l.schemas) if (vanWie(l, s) === b.dataset.w) toast(`${neemVanVriend(l, s)} staat bij je schema's`);
   },
   vPrive() { const s = huidig(); if (s.prive) delete s.prive; else s.prive = true; },
-  gKies(b) { groepKeuze = b.dataset.w; groepMelding = ''; groepFout = false; groepOefening = groepLid = null; haalGroep(); },
+  gKies(b) { groepKeuze = b.dataset.w; groepMelding = ''; groepFout = false; groepOefening = groepLid = null; groepPr = null; haalGroep(); },
   gAlgemeen() {
     groepKlus(async () => { await zetGroep(ALGEMEEN.id, ALGEMEEN.naam, pakNaam()); toast('Je doet mee met iedereen'); });
     return false;
@@ -367,8 +401,21 @@ Object.assign(DOE, {
   gWeken(b) { groepWeken = +b.dataset.w; },
   gMaat(b) { groepMaat = b.dataset.w; },
   gLid(b) { groepLid = groepLid === b.dataset.w ? null : b.dataset.w; },
-  gRecord() { groepRecord = true; },
-  gLaatst() { groepRecord = false; },
+  gRecord() { groepRecord = true; groepEen = false; groepPr = null; },
+  gLaatst() { groepRecord = false; groepEen = false; groepPr = null; },
+  gEen() { groepEen = true; },
+  gPrOpen() { const o = gekozenGroepsOefening(), eigen = o && G.oefeningen[mijnIdBij(o)]?.pr; groepPr = eigen ? getal(eigen.kg) : ''; prFout = ''; },
+  gPrDicht() { groepPr = null; prFout = ''; },
+  gPrBewaar() {
+    const o = gekozenGroepsOefening(), kg = Math.round(leesGetal((groepPr ?? '').trim()) * 100) / 100;
+    if (!o) return;
+    if (!(kg > 0) || !/^\d+([.,]\d+)?$/.test((groepPr ?? '').trim())) { prFout = 'Vul een gewicht in kilo in, bijvoorbeeld 100 of 82,5.'; return; }
+    const id = mijnIdBij(o) || (!zoekOefening(o.naam) && VAST.has(o.id) ? neemOefening(o.id) : pakOefening(o.naam.trim().slice(0, 40)));
+    G.oefeningen[id].pr = { kg, datum: dagSleutel(new Date()) };
+    groepOefening = id;   // Jij staat vooraan in de groep, dus de oefening staat nu onder jouw eigen code in de lijst.
+    groepPr = null; prFout = ''; toast('Je PR staat op het bord');
+  },
+  gPrWeg() { const o = gekozenGroepsOefening(), id = o && mijnIdBij(o); if (id) delete G.oefeningen[id].pr; groepPr = null; prFout = ''; },
   gWord() {
     groepKlus(async () => {
       const ik = pakNaam(), code = groepVeld.code.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -407,6 +454,8 @@ Object.assign(DOE, {
 document.addEventListener('input', e => {
   const veld = { gik: 'ik', gcode: 'code', gnaam: 'naam' }[e.target.id];
   if (veld) groepVeld[veld] = e.target.value;
+  if (e.target.id === 'gpr') groepPr = e.target.value;
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && trainMenu === 'groep') { trainMenu = null; teken(); } });
-document.addEventListener('change', e => { if (e.target.id === 'goefening') { groepOefening = e.target.value; e.target.blur(); teken(); } });
+document.addEventListener('change', e => { if (e.target.id === 'goefening') { groepOefening = e.target.value; groepPr = null; e.target.blur(); teken(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'gpr') { e.preventDefault(); e.target.blur(); DOE.gPrBewaar(); bewaarGegevens(); teken(); } });
