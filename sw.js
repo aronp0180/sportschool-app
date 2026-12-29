@@ -1,5 +1,5 @@
 // Zorgt dat de app zonder bereik werkt. Verhoog VERSIE bij elke wijziging.
-const VERSIE = 'trainingslog-79';
+const VERSIE = 'trainingslog-80';
 // De 3D-uitleg staat apart en wordt pas bewaard als je hem gebruikt. Verhoog UITLEG alleen als er iets in de map 3d verandert.
 const UITLEG = 'uitleg3d-2';
 const BESTANDEN = ['./', 'index.html', 'app.css', 'config.js', 'opslag.js', 'oefeningen.js', 'schemas.js', 'gewichten.js', 'trainen.js', 'account.js', 'groep.js', 'standaard.js', 'chat.js', 'overzetten.js', 'beginscherm.js', 'dashboard.js', 'welkom.js', 'uitleg.js', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',

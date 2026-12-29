@@ -1,8 +1,8 @@
 // Groepen: je deelt per oefening je laatste keer, je record en je vorige record, en je totalen per week. Losse trainingen deel je niet.
-// Al je groepen, ook Iedereen, zien je schema's, behalve die je privé houdt.
+// Al je groepen, ook de groep TrainClub, zien je schema's, behalve die je privé houdt.
 // De code van een groep is ook de plek in de database. Zonder code is een groep niet te vinden.
 const CODETEKENS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // Zonder I, L, O, 0 en 1, want die lijken op elkaar.
-// Je kunt in meer vriendengroepen tegelijk zitten. Daarnaast kun je lid zijn van de algemene groep, met iedereen die dat wil. Die plek is langer dan een code, dus je komt er alleen met de knop.
+// Je kunt in meer vriendengroepen tegelijk zitten. Daarnaast kun je lid zijn van de algemene groep, met iedereen die dat wil. Die heet in de app overal TrainClub (tot en met versie 79 stond er op de knop Iedereen). Die plek is langer dan een code, dus je komt er alleen met de knop.
 const ALGEMEEN = { id: 'TRAINCLUB', naam: 'TrainClub' };
 let groepStanden = {};           // Per groep { tijd, leden: [{ uid, naam, laatste }] }, ook bewaard voor als je geen bereik hebt
 let groepKeuze = null;           // De code van een vriendengroep, 'algemeen' of 'nieuw'. Zonder keuze gaat je eerste vriendengroep voor.
@@ -247,7 +247,7 @@ function groepScherm() {
     ${A.uid ? '' : '<button class="go" data-doe="aMaak">Account maken</button>'}<button class="${A.uid ? 'go' : 'alt'}" data-doe="aInlog">Inloggen</button></div>`;
   const naam = G.naam ? '' : `<label class="mut">Je naam in de groep<input class="veld" id="gik" maxlength="20" autocomplete="name" value="${esc(groepVeld.ik ?? '')}"></label>`;
   const uit = groepNu(), algemeen = keuzeNu() === 'algemeen';
-  const ziet = `<p class="mut">De groep ziet je naam, je totalen per week en per oefening je record, je vorige record en je laatste keer. Ook je schema's worden gedeeld, zonder gewichten. Wil je dat niet, houd een schema dan privé bij Aanpassen.${algemeen ? ' Iedereen met een account kan lid worden en dit dan zien.' : ''}</p>`;
+  const ziet = `<p class="mut">De groep ziet je naam, je totalen per week en per oefening je record, je vorige record en je laatste keer. Ook je schema's worden gedeeld, zonder gewichten. Wil je dat niet, tik dan bij Schema's op het schema en houd het privé.${algemeen ? ' Iedereen met een account kan lid worden en dit dan zien.' : ''}</p>`;
   const deel = algemeen ? '' : '<button class="rond" data-doe="gDeel" aria-label="Uitnodiging delen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9.5" cy="8" r="4"/><path d="M2.5 20.5c.5-4 3.3-6 7-6s6.5 2 7 6M19 7v6M16 10h6"/></svg></button>';
   const boven = `${uit ? `<div class="top"><div class="rij hoog"><h1 class="groepnaam">${esc(uit.naam)}</h1>${deel}</div></div>` : kop('', 'Train samen')}<div class="pad wissel">${groepWissel()}</div>`;
   if (!uit && algemeen) return `${boven}<div class="pad">${naam}${fout}<p>Vergelijk jezelf met iedereen die TrainClub gebruikt en ook lid is geworden.</p>
@@ -270,7 +270,7 @@ function groepScherm() {
 // Scherm "Uit je groep": de schema's die anderen in je groepen delen. Met één tik zet je er een kopie van bij je eigen schema's.
 const vanWie = (l, s) => l.uid + '/' + s.id;
 // Wie er een schema deelt, je vriendengroepen eerst. Wie in meer groepen van je zit, staat er één keer.
-const naamVan = g => g === ALGEMEEN ? 'Iedereen' : g.naam;
+const naamVan = g => g.naam;
 function vriendenMetSchemas() {
   const uit = new Map();
   for (const g of mijnGroepen()) for (const l of groepStanden[g.id]?.leden || []) {
@@ -304,7 +304,7 @@ function neemVanVriend(l, s) {
 // De keuze tussen je groepen. Tijdens een oefening staan er alleen groepen waar je in zit.
 function groepWissel(alleenMijn) {
   const vrienden = mijnVrienden(), knop = (w, t) => `<button data-doe="gKies" data-w="${esc(w)}" aria-pressed="${keuzeNu() === w}">${esc(t)}</button>`;
-  return `<div class="groepen" role="group" aria-label="Welke groep">${vrienden.map(g => knop(g.id, g.naam)).join('')}${alleenMijn || vrienden.length ? '' : knop('nieuw', 'Vrienden')}${!alleenMijn || G.algemeen ? knop('algemeen', 'Iedereen') : ''}${!alleenMijn && vrienden.length ? knop('nieuw', '+ Groep') : ''}</div>`;
+  return `<div class="groepen" role="group" aria-label="Welke groep">${vrienden.map(g => knop(g.id, g.naam)).join('')}${alleenMijn || vrienden.length ? '' : knop('nieuw', 'Vrienden')}${!alleenMijn || G.algemeen ? knop('algemeen', ALGEMEEN.naam) : ''}${!alleenMijn && vrienden.length ? knop('nieuw', '+ Groep') : ''}</div>`;
 }
 
 // Regelt alles rond maken, lid worden en verlaten: één tegelijk, met een duidelijke melding als het misgaat.
